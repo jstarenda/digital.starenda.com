@@ -1,0 +1,63 @@
+<?php
+// Shared page frame for the public site.
+
+function page_head(string $title, string $class = 'page', string $current = '', string $description = ''): void
+{
+    $name = setting('site_name');
+    ?><!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?= e($title) ?></title>
+<?php if ($description !== ''): ?><meta name="description" content="<?= e($description) ?>">
+<?php endif; ?>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23000'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23ddd' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="<?= e(asset('assets/css/site.css')) ?>">
+<noscript><style>.tile img{opacity:1}</style></noscript>
+</head>
+<body class="<?= e($class) ?>">
+<?php
+    $cur  = $current !== '' ? section_by_slug($current) : null;
+    $mainId = $cur ? ((int)$cur['parent_id'] ?: (int)$cur['id']) : 0;
+    $tree = array_filter(section_tree(), fn($m) => $m['total'] > 0);
+    $subs = [];
+    foreach ($tree as $m) { if ((int)$m['id'] === $mainId) { $subs = array_filter($m['subs'], fn($x) => (int)$x['n'] > 0); $mainSlug = $m['slug']; } }
+?>
+<header class="chips">
+  <div class="chip brand">
+    <a class="name" href="<?= e(url()) ?>"><?= e($name) ?></a>
+    <?php if (setting('tagline') !== ''): ?><span class="tagline"><?= e(setting('tagline')) ?></span><?php endif; ?>
+  </div>
+  <div class="navs">
+    <nav class="chip nav" aria-label="Main sections">
+      <?php foreach ($tree as $m): ?>
+        <a href="<?= e(url('work/' . $m['slug'])) ?>" class="<?= (int)$m['id'] === $mainId ? 'on' : '' ?>"><?= e($m['title']) ?></a>
+      <?php endforeach; ?>
+      <?php if (trim(setting('about')) !== ''): ?>
+        <a href="<?= e(url('about')) ?>" class="<?= $current === 'about' ? 'on' : '' ?>">About</a>
+      <?php endif; ?>
+      <?php if (setting('contact_email') !== ''): ?>
+        <a href="mailto:<?= e(setting('contact_email')) ?>">Contact</a>
+      <?php endif; ?>
+    </nav>
+    <?php if (count($subs) > 0): ?>
+    <nav class="chip nav sub" aria-label="Subsections">
+      <a href="<?= e(url('work/' . $mainSlug)) ?>" class="<?= $current === $mainSlug ? 'on' : '' ?>">All</a>
+      <?php foreach ($subs as $x): ?>
+        <a href="<?= e(url('work/' . $x['slug'])) ?>" class="<?= $current === $x['slug'] ? 'on' : '' ?>"><?= e($x['title']) ?></a>
+      <?php endforeach; ?>
+    </nav>
+    <?php endif; ?>
+  </div>
+</header>
+<?php
+}
+
+function page_foot(bool $show_footer = true): void
+{
+    if ($show_footer) {
+        echo '<footer class="foot">&copy; ' . date('Y') . ' ' . e(setting('site_name')) . '</footer>';
+    }
+    echo "\n</body>\n</html>\n";
+}

@@ -1,0 +1,199 @@
+<?php
+// Small shared helpers + data queries
+
+function e($s): string
+{
+    return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function url(string $path = ''): string
+{
+    return BASE_URL . '/' . ltrim($path, '/');
+}
+
+// asset URL with a cache-busting version so CSS/JS edits show up immediately
+function asset(string $path): string
+{
+    $file = ROOT . '/' . ltrim($path, '/');
+    return url($path) . '?v=' . (is_file($file) ? filemtime($file) : 0);
+}
+
+function slugify(string $s): string
+{
+    if (function_exists('iconv')) {
+        $t = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s);
+        if ($t !== false && $t !== '') {
+            $s = $t;
+        }
+    }
+    $s = strtolower(trim(preg_replace('/[^A-Za-z0-9]+/', '-', $s), '-'));
+    return $s !== '' ? $s : 'section';
+}
+
+function redirect(string $to): void
+{
+    header('Location: ' . $to);
+    exit;
+}
+
+function parse_tags(string $s): array
+{
+    $out = [];
+    foreach (explode(',', $s) as $t) {
+        $t = strtolower(trim(preg_replace('/\s+/', ' ', $t)));
+        if ($t !== '' && !in_array($t, $out, true)) {
+            $out[] = $t;
+        }
+    }
+    return $out;
+}
+
+// The single stored image of a piece; it serves as the thumbnail too. 'filename' is a path inside uploads/.
+function img_large(array $item): string { return url('uploads/' . $item['filename']); }
+
+/* ---------- image folders: uploads/<main section>/<subsection>/<file>.jpg ---------- */
+
+// folder (relative to uploads/) that holds a section's pieces
+function section_rel_dir(array $sec): string
+{
+    if ((int)$sec['parent_id'] > 0 && ($p = section_by_id((int)$sec['parent_id']))) {
+        return $p['slug'] . '/' . $sec['slug'];
+    }
+    return $sec['slug'];
+}
+
+function safe_base(string $filename): string
+{
+    $b = strtolower(trim(preg_replace('/[^A-Za-z0-9]+/', '-', pathinfo($filename, PATHINFO_FILENAME)), '-'));
+    return $b !== '' ? $b : 'image';
+}
+
+// a file name that does not exist yet in $dir
+function free_name(string $dir, string $base): string
+{
+    $name = $base . '.jpg'; $n = 2;
+    while (file_exists($dir . '/' . $name)) { $name = $base . '-' . $n++ . '.jpg'; }
+    return $name;
+}
+
+function prune_empty_dirs(string $dir = ''): void
+{
+    $dir = $dir !== '' ? $dir : UPLOAD_DIR;
+    foreach (glob($dir . '/*', GLOB_ONLYDIR) ?: [] as $d) {
+        prune_empty_dirs($d);
+        if (!(glob($d . '/*') ?: []) && !(glob($d . '/.[!.]*') ?: [])) { @rmdir($d); }
+    }
+}
+
+// Make every file sit in the folder of its section (after a move, a rename or a change of parent). Returns how many files moved.
+function sync_item_paths(): int
+{
+    $moved = 0;
+    foreach (db()->query('SELECT id, filename, section_id FROM items')->fetchAll() as $it) {
+        $sec = section_by_id((int)$it['section_id']);
+        if (!$sec) { continue; }
+        $rel = section_rel_dir($sec);
+        if (dirname($it['filename']) === $rel || !is_file(UPLOAD_DIR . '/' . $it['filename'])) { continue; }
+        $dir = UPLOAD_DIR . '/' . $rel;
+        if (!is_dir($dir) && !@mkdir($dir, 0755, true)) { continue; }
+        $name = free_name($dir, pathinfo($it['filename'], PATHINFO_FILENAME));
+        if (@rename(UPLOAD_DIR . '/' . $it['filename'], $dir . '/' . $name)) {
+            db()->prepare('UPDATE items SET filename = ? WHERE id = ?')->execute([$rel . '/' . $name, $it['id']]);
+            $moved++;
+        }
+    }
+    prune_empty_dirs();
+    return $moved;
+}
+
+/* ---------- queries ---------- */
+
+function sections(): array
+{
+    return db()->query(
+        'SELECT s.*, (SELECT COUNT(*) FROM items i WHERE i.section_id = s.id) AS n
+         FROM sections s ORDER BY s.sort, s.id'
+    )->fetchAll();
+}
+
+// Main sections, each with its ['subs']; ['n'] = own artwork, ['total'] = own + subsections'
+function section_tree(): array
+{
+    $all = sections(); $main = []; $subs = [];
+    foreach ($all as $s) {
+        if ((int)$s['parent_id'] === 0) { $s['subs'] = []; $main[(int)$s['id']] = $s; }
+        else { $subs[] = $s; }
+    }
+    foreach ($subs as $s) {
+        if (isset($main[(int)$s['parent_id']])) { $main[(int)$s['parent_id']]['subs'][] = $s; }
+    }
+    foreach ($main as &$m) {
+        $m['total'] = (int)$m['n'];
+        foreach ($m['subs'] as $s) { $m['total'] += (int)$s['n']; }
+    }
+    unset($m);
+    return array_values($main);
+}
+
+// [id => label] for every section in menu order; subsections are shown as "Main › Sub"
+function section_choices(): array
+{
+    $out = [];
+    foreach (section_tree() as $m) {
+        $out[(int)$m['id']] = $m['title'];
+        foreach ($m['subs'] as $s) { $out[(int)$s['id']] = $m['title'] . ' › ' . $s['title']; }
+    }
+    return $out;
+}
+
+// the section itself plus its subsections
+function section_family_ids(int $id): array
+{
+    $st = db()->prepare('SELECT id FROM sections WHERE id = ? OR parent_id = ?');
+    $st->execute([$id, $id]);
+    return array_map('intval', array_column($st->fetchAll(), 'id'));
+}
+
+function section_by_slug(string $slug): ?array
+{
+    $st = db()->prepare('SELECT * FROM sections WHERE slug = ?');
+    $st->execute([$slug]);
+    return $st->fetch() ?: null;
+}
+
+function section_by_id(int $id): ?array
+{
+    $st = db()->prepare('SELECT * FROM sections WHERE id = ?');
+    $st->execute([$id]);
+    return $st->fetch() ?: null;
+}
+
+// A main section shows its own artwork plus everything in its subsections; a subsection shows only its own.
+function items_in_section(int $id): array
+{
+    $ids = implode(',', section_family_ids($id));
+    return db()->query('SELECT * FROM items WHERE section_id IN (' . ($ids !== '' ? $ids : '0') . ') ORDER BY sort, id DESC')->fetchAll();
+}
+
+// Home slideshow: only the pieces marked "featured" (Admin > Artwork)
+function home_items(): array
+{
+    return db()->query(
+        'SELECT i.*, s.title AS section_title, s.slug AS section_slug, p.title AS parent_title
+         FROM items i JOIN sections s ON s.id = i.section_id LEFT JOIN sections p ON p.id = s.parent_id
+         WHERE i.featured = 1 ORDER BY i.sort, i.id DESC'
+    )->fetchAll();
+}
+
+function get_item(int $id): ?array
+{
+    $st = db()->prepare('SELECT * FROM items WHERE id = ?');
+    $st->execute([$id]);
+    return $st->fetch() ?: null;
+}
+
+function delete_item_files(array $item): void
+{
+    @unlink(UPLOAD_DIR . '/' . $item['filename']);
+    prune_empty_dirs();
+}
