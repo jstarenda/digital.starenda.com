@@ -1,0 +1,5 @@
+Options -Indexes
+RewriteEngine On
+RewriteRule ^(data|inc)/ - [F,L]
+RewriteRule ^work/([a-z0-9-]+)/?$ section.php?s=$1 [L,QSA]
+RewriteRule ^about/?$ about.php [L]
