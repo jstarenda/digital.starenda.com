@@ -175,6 +175,17 @@ function items_in_section(int $id): array
     return db()->query('SELECT * FROM items WHERE section_id IN (' . ($ids !== '' ? $ids : '0') . ') ORDER BY sort, id DESC')->fetchAll();
 }
 
+// Banner photo for the top of a page: a random wide piece (featured ones first), or any piece
+function banner_item(array $items): ?array
+{
+    $wide = fn($i) => $i['width'] && $i['height'] && $i['width'] / $i['height'] >= 1.3 && $i['width'] >= 1200;
+    foreach ([fn($i) => $i['featured'] && $wide($i), $wide, fn($i) => true] as $test) {
+        $pool = array_values(array_filter($items, $test));
+        if ($pool) { return $pool[array_rand($pool)]; }
+    }
+    return null;
+}
+
 // Home slideshow: only the pieces marked "featured" (Admin > Artwork)
 function home_items(): array
 {

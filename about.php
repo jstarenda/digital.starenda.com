@@ -5,7 +5,8 @@ require __DIR__ . '/inc/bootstrap.php';
 if (trim(setting('about')) === '') {
     http_response_code(404);
 }
-page_head('About — ' . setting('site_name'), 'page', 'about');
+$all = db()->query('SELECT * FROM items')->fetchAll();
+page_head('About — ' . setting('site_name'), 'page', 'about', '', banner_item($all));
 ?>
 <main class="wrap narrow">
   <h1>About</h1>

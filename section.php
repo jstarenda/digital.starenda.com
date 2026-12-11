@@ -30,7 +30,7 @@ foreach (section_tree() as $m) {
     }
 }
 
-page_head($sec['title'] . ' — ' . setting('site_name'), 'page', $sec['slug'], $sec['description']);
+page_head($sec['title'] . ' — ' . setting('site_name'), 'page', $sec['slug'], $sec['description'], banner_item($items));
 ?>
 <main class="wrap">
   <h1><?= e($sec['title']) ?></h1>
