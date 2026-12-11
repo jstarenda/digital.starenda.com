@@ -12,6 +12,52 @@
     im.addEventListener('error', function () { im.classList.add('loaded'); });
   });
 
+  /* ---- justified rows ----
+     Every row is filled edge to edge at one shared height. The last, unfinished row
+     uses the same height as the row above it, so photos of the same shape come out
+     the same size everywhere instead of the last row shrinking or growing on its own.
+     (The CSS flex layout in site.css stays as the fallback if this script doesn't run.) */
+  function layout() {
+    var cs = getComputedStyle(grid);
+    var W = grid.clientWidth;
+    var target = parseFloat(cs.getPropertyValue('--h')) || 250;
+    var hmax = parseFloat(cs.getPropertyValue('--hmax')) || 420;
+    var gap = parseFloat(cs.columnGap) || 0;
+    if (!W) return;
+    var vis = tiles.filter(function (t) { return !t.classList.contains('hide'); });
+    var row = [], sum = 0, lastH = target;
+    function place(items, h) {
+      items.forEach(function (t) {
+        var w = parseFloat(t.dataset.ar || 1.5) * h;
+        t.style.flex = 'none';
+        t.style.maxWidth = 'none';
+        t.style.width = w + 'px';
+        t.style.height = h + 'px';
+      });
+    }
+    vis.forEach(function (t) {
+      row.push(t); sum += parseFloat(t.dataset.ar || 1.5);
+      var free = W - gap * (row.length - 1);
+      if (sum * target >= free) {                       // row is full: stretch it to the exact width
+        var h = free / sum;
+        if (h > hmax && row.length === 1) h = hmax;     // a single very wide piece: don't blow it up
+        // round widths down a hair so subpixel rounding never wraps the last tile
+        place(row, Math.min(h, hmax) - 0.01);
+        lastH = Math.min(h, hmax);
+        row = []; sum = 0;
+      }
+    });
+    if (row.length) {                                    // unfinished last row: same height as the rows above
+      var free = W - gap * (row.length - 1);
+      place(row, Math.min(lastH, free / sum) - 0.01);
+    }
+    grid.classList.add('jsrows');
+  }
+  layout();
+  var rz;
+  window.addEventListener('resize', function () { cancelAnimationFrame(rz); rz = requestAnimationFrame(layout); });
+  if (window.ResizeObserver) new ResizeObserver(function () { cancelAnimationFrame(rz); rz = requestAnimationFrame(layout); }).observe(grid);
+
   /* ---- filters ---- */
   var buttons = [].slice.call(document.querySelectorAll('.filters button'));
   function applyFilter(tag) {
@@ -20,6 +66,7 @@
       var has = tag === '*' || (t.dataset.tags || '').split('|').indexOf(tag) !== -1;
       t.classList.toggle('hide', !has);
     });
+    layout();
   }
   buttons.forEach(function (b) {
     b.addEventListener('click', function () {
