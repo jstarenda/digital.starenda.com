@@ -1,5 +1,5 @@
 <?php
-// One section: thumbnail grid, tag filters, lightbox.
+// One section: thumbnail grid and lightbox.
 require __DIR__ . '/inc/bootstrap.php';
 
 $sec = section_by_slug((string)($_GET['s'] ?? ''));
@@ -12,28 +12,11 @@ if (!$sec) {
 }
 
 $items = items_in_section((int)$sec['id']);
-$tags  = [];
-foreach ($items as $it) {
-    foreach (parse_tags($it['tags']) as $t) {
-        $tags[$t] = ($tags[$t] ?? 0) + 1;
-    }
-}
-ksort($tags);
-
 page_head($sec['title'] . ' — ' . setting('site_name'), 'page', $sec['slug'], $sec['description'], banner_item($items));
 ?>
 <main class="wrap">
   <h1><?= e($sec['title']) ?></h1>
   <?php if (trim($sec['description']) !== ''): ?><p class="desc"><?= nl2br(e($sec['description'])) ?></p><?php endif; ?>
-
-  <?php if (count($tags) > 0): ?>
-  <div class="filters" role="group" aria-label="Filter">
-    <button type="button" class="on" data-tag="*">All <span><?= count($items) ?></span></button>
-    <?php foreach ($tags as $t => $n): ?>
-      <button type="button" data-tag="<?= e($t) ?>"><?= e($t) ?> <span><?= $n ?></span></button>
-    <?php endforeach; ?>
-  </div>
-  <?php endif; ?>
 
   <?php if (!$items): ?>
     <p class="desc">Nothing in this section yet.</p>
