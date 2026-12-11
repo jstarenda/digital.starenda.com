@@ -108,7 +108,7 @@ body.tray-open #tray { transform: none; }
 .banner img { width: 100%; height: 100%; object-fit: cover; display: block; filter: brightness(.5) saturate(.9); }
 .banner::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(11, 11, 11, .55) 0%, rgba(11, 11, 11, 0) 30%, rgba(11, 11, 11, .35) 60%, var(--bg) 100%); }
 .has-banner main { position: relative; z-index: 1; }
-.has-banner main > h1:first-child { margin-top: clamp(70px, 14vh, 150px); font-size: clamp(30px, 4vw, 52px); font-weight: 500; letter-spacing: -.03em; }
+.has-banner main > h1:first-child { margin-top: clamp(70px, 14vh, 150px); font-size: clamp(30px, 4vw, 52px); font-weight: 500; letter-spacing: -.03em; margin-bottom: 24px; }
 .has-banner .desc { color: #b5b5b5; }
 .has-banner .filters a, .has-banner .filters button { background: rgba(14, 14, 14, .45); }
 
@@ -179,7 +179,6 @@ h1 { font-weight: 300; font-size: 24px; letter-spacing: .02em; margin: 14px 0 6p
 /* ---------- home, hero option ---------- */
 body.landing { background: #0b0b0b; }
 .landing .chips { position: absolute; left: 0; right: 0; top: 0; }
-.landing .chip.brand { display: none; }
 .hero { position: relative; min-height: max(560px, 82vh); min-height: max(560px, 82svh); display: flex; flex-direction: column; justify-content: flex-end; padding: 0 clamp(20px, 4vw, 56px) 30px; overflow: hidden; background: #111; }
 .hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(.52) saturate(.9); }
 .hero-shade { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(11, 11, 11, .6) 0%, rgba(11, 11, 11, 0) 28%, rgba(11, 11, 11, 0) 40%, rgba(11, 11, 11, .88) 100%); }
