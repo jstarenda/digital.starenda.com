@@ -107,13 +107,14 @@ h1 { font-weight: 300; font-size: 24px; letter-spacing: .02em; margin: 14px 0 6p
 .prose a { border-bottom: 1px solid #555; }
 
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 20px; }
-.filters button {
-  background: none; border: 1px solid #333; color: var(--dim); padding: 5px 13px; font-size: 11px;
+.filters button, .filters a {
+  background: none; text-decoration: none; border: 1px solid #333; color: var(--dim); padding: 5px 13px; font-size: 11px;
   text-transform: uppercase; letter-spacing: .08em; cursor: pointer; transition: color .15s, border-color .15s;
 }
-.filters button span { opacity: .55; margin-left: 4px; }
-.filters button:hover { color: #fff; border-color: #666; }
-.filters button.on { color: #fff; border-color: #aaa; }
+.filters button span, .filters a span { opacity: .55; margin-left: 4px; }
+.filters button:hover, .filters a:hover { color: #fff; border-color: #666; }
+.filters button.on, .filters a.on { color: #fff; border-color: #aaa; }
+.filters + .filters { margin-top: -10px; }      /* gallery boxes and tag boxes sit close together */
 
 /* justified rows: every tile keeps its own proportions, rows fill the full width, any number of pieces works */
 .grid { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; --h: 250px; --hmax: 420px; }   /* --h = typical row height, --hmax = tallest a row may get */
