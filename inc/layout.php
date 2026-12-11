@@ -24,8 +24,6 @@ function page_head(string $title, string $class = 'page', string $current = '', 
     $cur  = $current !== '' ? section_by_slug($current) : null;
     $mainId = $cur ? ((int)$cur['parent_id'] ?: (int)$cur['id']) : 0;
     $tree = array_filter(section_tree(), fn($m) => $m['total'] > 0);
-    $subs = [];
-    foreach ($tree as $m) { if ((int)$m['id'] === $mainId) { $subs = array_filter($m['subs'], fn($x) => (int)$x['n'] > 0); $mainSlug = $m['slug']; } }
 ?>
 <header class="chips">
   <div class="chip brand">
@@ -44,14 +42,6 @@ function page_head(string $title, string $class = 'page', string $current = '', 
         <a href="mailto:<?= e(setting('contact_email')) ?>">Contact</a>
       <?php endif; ?>
     </nav>
-    <?php if (count($subs) > 0): ?>
-    <nav class="chip nav sub" aria-label="Subsections">
-      <a href="<?= e(url('work/' . $mainSlug)) ?>" class="<?= $current === $mainSlug ? 'on' : '' ?>">All</a>
-      <?php foreach ($subs as $x): ?>
-        <a href="<?= e(url('work/' . $x['slug'])) ?>" class="<?= $current === $x['slug'] ? 'on' : '' ?>"><?= e($x['title']) ?></a>
-      <?php endforeach; ?>
-    </nav>
-    <?php endif; ?>
   </div>
 </header>
 <?php

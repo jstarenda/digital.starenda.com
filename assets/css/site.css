@@ -24,8 +24,6 @@ button { font: inherit; }
 /* ---------- top-left chips (like the reference) ---------- */
 .chips { position: relative; z-index: 6; padding: 15px; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; }
 .chips .navs { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; margin-left: auto; }
-.chip.sub { background: rgba(0, 0, 0, .55); }
-.chip.sub a { text-transform: none; letter-spacing: .03em; font-size: 12px; }
 body.home .chips { position: fixed; left: 0; top: 0; right: 0; pointer-events: none; }
 body.home .chip { pointer-events: auto; }
 .chip {
@@ -101,7 +99,6 @@ body.tray-open #tray { transform: none; }
 /* ---------- one header on every page: pills top right (and the name top left, except on the home page) ---------- */
 .chips { padding: 18px 22px; }
 .chips .chip { background: rgba(14, 14, 14, .72); border-radius: 999px; padding: 11px 22px; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, .08); }
-.chips .chip.sub { padding: 8px 18px; background: rgba(14, 14, 14, .6); }
 
 /* ---------- photo banner behind the top of section and about pages ---------- */
 .banner { position: absolute; left: 0; right: 0; top: 0; height: clamp(320px, 52vh, 560px); overflow: hidden; z-index: 0; background: #111; pointer-events: none; }
