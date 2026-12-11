@@ -155,7 +155,7 @@ h1 { font-weight: 300; font-size: 24px; letter-spacing: .02em; margin: 14px 0 6p
 /* ---------- lightbox ---------- */
 .lb { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, .97); display: none; }
 .lb.open { display: block; }
-.lb .lbstage { position: absolute; left: 0; right: 0; top: 0; bottom: var(--bar); container-type: size; }
+.lb .lbstage { position: absolute; left: 0; right: 0; top: var(--bar); bottom: var(--bar); container-type: size; }   /* equal space above and below: the piece sits in the exact middle of the screen, level with the arrows */
 .lb .lbbar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--bar); border-top: 1px solid #1c1c1c; display: flex; align-items: stretch; background: #000; }
 .lb .lbtitle { flex: 1; min-width: 0; line-height: var(--bar); padding: 0 15px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lb .lbtitle small { color: var(--dim); margin-left: 12px; font-size: 12px; }
