@@ -41,7 +41,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             db()->prepare('UPDATE sections SET title = ?, slug = ?, description = ?, sort = ?, parent_id = ? WHERE id = ?')
                 ->execute([$title, $slug, trim((string)($_POST['description'] ?? '')), (int)($_POST['sort'] ?? 0), valid_parent((int)($_POST['parent_id'] ?? 0), $id), $id]);
             sync_item_paths();                                                   // folders follow renames and moves between main sections
-            flash('Saved.');
+            $aspect = array_key_exists((string)($_POST['aspect'] ?? ''), crop_ratios()) ? (string)$_POST['aspect'] : '';
+            db()->prepare('UPDATE sections SET aspect = ? WHERE id = ?')->execute([$aspect, $id]);
+            $done = 0; $bad = 0;
+            if (!empty($_POST['crop_existing']) && ($rv = ratio_value($aspect)) > 0) {
+                // only pieces nobody has cropped yet; the whole picture is kept, so each can still be adjusted in Artwork > Edit
+                foreach (db()->query('SELECT * FROM items WHERE section_id = ' . $id . " AND crop = ''")->fetchAll() as $it) {
+                    @set_time_limit(60);
+                    $c = centered_crop((int)$it['width'], (int)$it['height'], $rv);
+                    if (!$c) { continue; }                                       // already that shape
+                    crop_item($it, $c, $aspect)['ok'] ? $done++ : $bad++;
+                }
+            }
+            flash('Saved.' . ($done ? ' Cropped ' . $done . ' piece' . ($done > 1 ? 's' : '') . ' to ' . $aspect . '.' : ''));
+            if ($bad) { flash($bad . ' piece(s) could not be cropped (is /uploads writable?).', 'err'); }
         }
     } elseif ($act === 'delete' && ($s = section_by_id($id))) {
         $n = (int)db()->query('SELECT COUNT(*) FROM items WHERE section_id = ' . $id)->fetchColumn();
@@ -82,7 +95,11 @@ function section_form(array $s, array $mains, bool $isSub): void { ?>
       <?php endif; ?>
     </label>
     <label class="narrow">Order <input type="number" name="sort" value="<?= (int)$s['sort'] ?>"></label>
+    <label class="narrow">Crop new uploads to
+      <select name="aspect"><?php foreach (crop_ratios() as $rv => $rl): ?><option value="<?= e($rv) ?>" <?= (string)$s['aspect'] === (string)$rv ? 'selected' : '' ?>><?= e($rl) ?></option><?php endforeach; ?></select>
+    </label>
   </div>
+  <label class="check"><input type="checkbox" name="crop_existing" value="1"> Also crop the pieces already here that aren't cropped yet (centered; adjust any of them later in Artwork › Edit)</label>
   <details <?= trim($s['description']) !== '' ? 'open' : '' ?>><summary>Description <small>(shown above the grid, optional)</small></summary>
     <textarea name="description" rows="2"><?= e($s['description']) ?></textarea></details>
   <p class="muted"><?= (int)$s['n'] ?> artwork(s) · address: <code>/work/<?= e($s['slug']) ?></code></p>

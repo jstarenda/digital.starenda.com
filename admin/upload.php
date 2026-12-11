@@ -28,7 +28,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     csrf_check();
     $sid  = (int)($_POST['section_id'] ?? 0);
-    $meta = ['tags' => (string)($_POST['tags'] ?? ''), 'featured' => !empty($_POST['featured']), 'title' => (string)($_POST['title'] ?? ''), 'caption' => (string)($_POST['caption'] ?? '')];
+    $meta = ['tags' => (string)($_POST['tags'] ?? ''), 'featured' => !empty($_POST['featured']), 'title' => (string)($_POST['title'] ?? ''), 'caption' => (string)($_POST['caption'] ?? ''),
+             'crop' => (string)($_POST['crop'] ?? ''), 'crop_ratio' => (string)($_POST['crop_ratio'] ?? '')];
     $results = [];
     foreach (normalize_files($_FILES['files'] ?? null) as $f) {
         if ($f['error'] === UPLOAD_ERR_NO_FILE) { continue; }
@@ -64,12 +65,19 @@ $pre = (int)($_GET['section'] ?? array_key_first($choices));
 
   <div id="drop" class="drop">
     <p><b>Drop images here</b> or <label class="pick">choose files<input type="file" id="files" name="files[]" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label></p>
-    <p class="muted">JPG, PNG, WebP or GIF. Each image is resized for the web; the original is kept privately.</p>
+    <p class="muted">JPG, PNG, WebP or GIF. Each image is resized for the web; the uncropped picture is kept privately, so a crop can be changed later in Artwork › Edit.</p>
+  </div>
+  <div class="cropall" id="cropall" hidden>
+    <label for="cropall-r">Crop all to</label>
+    <select id="cropall-r"><?php foreach (crop_ratios() as $rv => $rl): ?><option value="<?= e($rv) ?>"><?= e($rl) ?></option><?php endforeach; ?></select>
+    <span class="muted">Centered. Use <b>Crop</b> on a picture to move or resize its frame. The section's default is picked for you (Sections page).</span>
   </div>
   <ul id="queue" class="queue"></ul>
   <button class="btn" type="submit" id="go">Upload</button>
   <p class="muted">Give each image its title in the list above (it starts as the file name). You can change titles, captions and sections later in Artwork.</p>
 </form>
+<script>window.SECTION_ASPECT = <?= json_encode((object)array_column(array_map(fn($x) => ['id' => (int)$x['id'], 'a' => (string)$x['aspect']], sections()), 'a', 'id')) ?>;</script>
+<script src="<?= e(admin_asset('crop.js')) ?>"></script>
 <script>window.UPLOAD_URL = <?= json_encode(admin_url('upload.php')) ?>; window.ITEMS_URL = <?= json_encode(admin_url('items.php')) ?>;</script>
 <script src="<?= e(admin_asset('upload.js')) ?>"></script>
 <?php admin_foot();

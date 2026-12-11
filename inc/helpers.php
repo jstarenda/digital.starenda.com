@@ -49,7 +49,8 @@ function parse_tags(string $s): array
 }
 
 // The single stored image of a piece; it serves as the thumbnail too. 'filename' is a path inside uploads/.
-function img_large(array $item): string { return url('uploads/' . $item['filename']); }
+// ?v= changes after a re-crop, so browsers fetch the new picture instead of a cached one.
+function img_large(array $item): string { return url('uploads/' . $item['filename']) . (!empty($item['ver']) ? '?v=' . (int)$item['ver'] : ''); }
 
 /* ---------- image folders: uploads/<main section>/<subsection>/<file>.jpg ---------- */
 
@@ -206,5 +207,6 @@ function get_item(int $id): ?array
 function delete_item_files(array $item): void
 {
     @unlink(UPLOAD_DIR . '/' . $item['filename']);
+    @unlink(master_path((int)$item['id']));
     prune_empty_dirs();
 }

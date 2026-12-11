@@ -22,20 +22,110 @@ function upload_error_text(int $code): string
     }
 }
 
-function resized_copy($src, int $sw, int $sh, int $max)
+const MASTER_MAX = 4800;  // the uncropped copy kept privately so a crop can be changed or undone later
+const MASTER_QUALITY = 92;
+
+// Crop ratios offered in admin: value => label. '' = keep the whole picture.
+function crop_ratios(): array
+{
+    return ['' => 'Original', '3:2' => '3:2', '2:3' => '2:3', '4:3' => '4:3', '3:4' => '3:4',
+            '5:4' => '5:4', '4:5' => '4:5', '16:9' => '16:9', '1:1' => '1:1 square'];
+}
+
+function ratio_value(string $r): float
+{
+    return preg_match('/^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/', $r, $m) && (float)$m[2] > 0 ? (float)$m[1] / (float)$m[2] : 0.0;
+}
+
+// "x,y,w,h" as fractions of the uncropped picture -> array, or null for "no crop"
+function parse_crop(string $s): ?array
+{
+    $p = array_map('floatval', explode(',', $s));
+    if (count($p) !== 4) { return null; }
+    [$x, $y, $w, $h] = $p;
+    $x = max(0, min(1, $x)); $y = max(0, min(1, $y));
+    $w = max(0, min(1 - $x, $w)); $h = max(0, min(1 - $y, $h));
+    if ($w < 0.02 || $h < 0.02 || ($w > 0.999 && $h > 0.999)) { return null; }
+    return [$x, $y, $w, $h];
+}
+
+function crop_string(?array $c): string
+{
+    return $c ? implode(',', array_map(fn($v) => rtrim(rtrim(number_format($v, 5, '.', ''), '0'), '.'), $c)) : '';
+}
+
+// the largest centered area of the given ratio
+function centered_crop(int $sw, int $sh, float $ratio): ?array
+{
+    if ($ratio <= 0 || !$sw || !$sh) { return null; }
+    $w = $sw; $h = $sw / $ratio;
+    if ($h > $sh) { $h = $sh; $w = $sh * $ratio; }
+    return parse_crop(crop_string([($sw - $w) / 2 / $sw, ($sh - $h) / 2 / $sh, $w / $sw, $h / $sh]));
+}
+
+function resized_copy($src, int $sw, int $sh, int $max, int $sx = 0, int $sy = 0)
 {
     $scale = min(1, $max / max($sw, $sh));
     $w = max(1, (int)round($sw * $scale));
     $h = max(1, (int)round($sh * $scale));
     $dst = imagecreatetruecolor($w, $h);
     imagefilledrectangle($dst, 0, 0, $w, $h, imagecolorallocate($dst, 255, 255, 255)); // flatten transparency
-    imagecopyresampled($dst, $src, 0, 0, 0, 0, $w, $h, $sw, $sh);
+    imagecopyresampled($dst, $src, 0, 0, $sx, $sy, $w, $h, $sw, $sh);
     return $dst;
+}
+
+/* ---------- the private uncropped copy: uploads/_originals/<item id>.jpg (blocked from the web by .htaccess) ---------- */
+
+function master_path(int $id): string { return UPLOAD_DIR . '/_originals/' . $id . '.jpg'; }
+
+// Load the uncropped picture of a piece. Pieces uploaded before cropping existed have none yet:
+// their web copy becomes the uncropped copy the first time they are cropped.
+function load_master(array $item)
+{
+    $m = master_path((int)$item['id']);
+    if (!is_file($m)) {
+        $web = UPLOAD_DIR . '/' . $item['filename'];
+        if (!is_file($web) || !is_dir(dirname($m)) && !@mkdir(dirname($m), 0755, true) || !@copy($web, $m)) { return false; }
+    }
+    @ini_set('memory_limit', '512M');
+    return @imagecreatefromjpeg($m);
+}
+
+// Write the web copy of a piece from $src (the uncropped picture) and the crop; updates size and version.
+function render_web_copy(array $item, $src, ?array $crop): bool
+{
+    $sw = imagesx($src); $sh = imagesy($src);
+    [$x, $y, $w, $h] = $crop ?: [0, 0, 1, 1];
+    $cx = (int)round($x * $sw); $cy = (int)round($y * $sh);
+    $cw = max(1, min($sw - $cx, (int)round($w * $sw))); $ch = max(1, min($sh - $cy, (int)round($h * $sh)));
+    $large = resized_copy($src, $cw, $ch, LARGE_MAX, $cx, $cy);
+    imageinterlace($large, true);
+    $ok = imagejpeg($large, UPLOAD_DIR . '/' . $item['filename'], JPEG_QUALITY);
+    $ow = imagesx($large); $oh = imagesy($large);
+    imagedestroy($large);
+    if ($ok) {
+        db()->prepare('UPDATE items SET width = ?, height = ?, ver = ver + 1 WHERE id = ?')->execute([$ow, $oh, $item['id']]);
+    }
+    return $ok;
+}
+
+// Crop (or un-crop) an existing piece. $ratio is the label remembered for the crop tool ('' / 'free' / '3:2'...).
+function crop_item(array $item, ?array $crop, string $ratio): array
+{
+    if (!function_exists('imagecreatetruecolor')) { return ['ok' => false, 'error' => 'PHP GD extension is not installed on this server']; }
+    $src = load_master($item);
+    if (!$src) { return ['ok' => false, 'error' => 'Could not read the picture (is /uploads writable?)']; }
+    $ok = render_web_copy($item, $src, $crop);
+    imagedestroy($src);
+    if (!$ok) { return ['ok' => false, 'error' => 'Could not save the picture (is /uploads writable?)']; }
+    db()->prepare('UPDATE items SET crop = ?, crop_ratio = ? WHERE id = ?')->execute([crop_string($crop), $crop ? $ratio : '', $item['id']]);
+    return ['ok' => true, 'error' => ''];
 }
 
 /**
  * Process one uploaded file and add it to the gallery.
- * $meta: title, caption, tags, featured
+ * $meta: title, caption, tags, featured, crop ("x,y,w,h" fractions, "none" for the whole picture,
+ *        missing = use the section's default ratio), crop_ratio
  * Returns ['ok' => bool, 'error' => string, 'id' => int]
  */
 function process_upload(array $f, int $section_id, array $meta = []): array
@@ -52,7 +142,8 @@ function process_upload(array $f, int $section_id, array $meta = []): array
     if (empty($f['_local']) && !is_uploaded_file($tmp)) {
         return $fail('Invalid upload');
     }
-    if (!section_by_id($section_id)) {
+    $sec = section_by_id($section_id);
+    if (!$sec) {
         return $fail('Choose a section first');
     }
 
@@ -64,7 +155,6 @@ function process_upload(array $f, int $section_id, array $meta = []): array
     if (!$info || !isset($types[$info[2]])) {
         return $fail('Not a supported image (use JPG, PNG, WebP or GIF; HEIC must be exported to JPG first)');
     }
-    $ext = $types[$info[2]];
 
     @ini_set('memory_limit', '512M');
     @set_time_limit(120);
@@ -95,33 +185,49 @@ function process_upload(array $f, int $section_id, array $meta = []): array
     ensure_upload_dirs();
 
     // One file per piece, kept in uploads/<main section>/<subsection>/ under a readable name
-    $rel = section_rel_dir(section_by_id($section_id));
+    $rel = section_rel_dir($sec);
     $dir = UPLOAD_DIR . '/' . $rel;
     if (!is_dir($dir) && !@mkdir($dir, 0755, true)) {
         return $fail('Could not create the folder uploads/' . $rel . ' (is /uploads writable?)');
     }
+    $odir = dirname(master_path(0));
+    if (!is_dir($odir) && !@mkdir($odir, 0755, true)) {
+        return $fail('Could not create the folder uploads/_originals (is /uploads writable?)');
+    }
     $name = free_name($dir, safe_base($f['name']));
 
-    $large = resized_copy($src, $sw, $sh, LARGE_MAX);
-    imageinterlace($large, true);
-    $ok = imagejpeg($large, $dir . '/' . $name, JPEG_QUALITY);
-    $w = imagesx($large);
-    $h = imagesy($large);
-    imagedestroy($src); imagedestroy($large);
-    if (!$ok) {
-        return $fail('Could not save the image (is /uploads writable?)');
+    // Crop: what was chosen in the upload list, else the section's default ratio (centered)
+    $cs = (string)($meta['crop'] ?? '');
+    $ratio = (string)($meta['crop_ratio'] ?? '');
+    if ($cs === '' && ($rv = ratio_value((string)($sec['aspect'] ?? ''))) > 0) {
+        $crop = centered_crop($sw, $sh, $rv);
+        $ratio = (string)$sec['aspect'];
+    } else {
+        $crop = parse_crop($cs);
     }
 
     $title = trim((string)($meta['title'] ?? ''));
     if ($title === '') {
         $title = trim(preg_replace('/[\s_\-]+/', ' ', pathinfo($f['name'], PATHINFO_FILENAME)));
     }
-    $st = db()->prepare('INSERT INTO items (section_id, title, caption, filename, width, height, tags, featured)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+    $st = db()->prepare('INSERT INTO items (section_id, title, caption, filename, width, height, tags, featured, crop, crop_ratio)
+                         VALUES (?, ?, ?, ?, 0, 0, ?, ?, ?, ?)');
     $st->execute([
-        $section_id, $title, trim((string)($meta['caption'] ?? '')), $rel . '/' . $name, $w, $h,
+        $section_id, $title, trim((string)($meta['caption'] ?? '')), $rel . '/' . $name,
         implode(', ', parse_tags((string)($meta['tags'] ?? ''))),
-        !empty($meta['featured']) ? 1 : 0,
+        !empty($meta['featured']) ? 1 : 0, crop_string($crop), $crop ? $ratio : '',
     ]);
-    return ['ok' => true, 'error' => '', 'id' => (int)db()->lastInsertId()];
+    $item = get_item((int)db()->lastInsertId());
+
+    // keep the uncropped picture privately, then write the (cropped) web copy
+    $master = resized_copy($src, $sw, $sh, MASTER_MAX);
+    imagedestroy($src);
+    $ok = imagejpeg($master, master_path((int)$item['id']), MASTER_QUALITY) && render_web_copy($item, $master, $crop);
+    imagedestroy($master);
+    if (!$ok) {
+        delete_item_files($item);
+        db()->prepare('DELETE FROM items WHERE id = ?')->execute([$item['id']]);
+        return $fail('Could not save the image (is /uploads writable?)');
+    }
+    return ['ok' => true, 'error' => '', 'id' => (int)$item['id']];
 }
