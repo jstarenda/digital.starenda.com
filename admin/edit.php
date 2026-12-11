@@ -13,6 +13,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         flash('Deleted.');
         redirect(admin_url('items.php?section=' . $it['section_id']));
     }
+    if (($_POST['action'] ?? '') === 'crop') {
+        $r = crop_item($it, parse_crop((string)($_POST['crop'] ?? '')), (string)($_POST['crop_ratio'] ?? ''));
+        flash($r['ok'] ? 'Crop saved.' : $r['error'], $r['ok'] ? 'ok' : 'err');
+        redirect(admin_url('edit.php?id=' . $it['id']));
+    }
     $sid = (int)($_POST['section_id'] ?? 0);
     if (!section_by_id($sid)) { $sid = (int)$it['section_id']; }
     db()->prepare('UPDATE items SET title = ?, caption = ?, tags = ?, section_id = ?, featured = ?, sort = ? WHERE id = ?')->execute([
@@ -29,7 +34,14 @@ $choices = section_choices();
 admin_head('Edit artwork', 'items');
 ?>
 <div class="split">
-  <div class="preview"><img src="<?= e(img_large($it)) ?>" alt=""></div>
+  <div class="preview"><img src="<?= e(img_large($it)) ?>" alt="">
+    <form method="post" class="cropnote" id="cropform">
+      <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$it['id'] ?>"><input type="hidden" name="action" value="crop">
+      <input type="hidden" name="crop" value=""><input type="hidden" name="crop_ratio" value="">
+      <button type="button" class="btn ghost" id="cropbtn">Crop…</button>
+      <span class="muted"><?= $it['crop'] !== '' ? 'Cropped' . ($it['crop_ratio'] !== '' ? ' to ' . e($it['crop_ratio'] === 'free' ? 'a free shape' : $it['crop_ratio']) : '') . '. The whole picture is kept, so you can change or undo this.' : 'Not cropped.' ?></span>
+    </form>
+  </div>
   <form method="post" class="panel">
     <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$it['id'] ?>">
     <label>Title <input type="text" name="title" value="<?= e($it['title']) ?>"></label>
@@ -51,4 +63,17 @@ admin_head('Edit artwork', 'items');
   <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$it['id'] ?>"><input type="hidden" name="action" value="delete">
   <button class="link danger">Delete this artwork</button>
 </form>
+<script src="<?= e(admin_asset('crop.js')) ?>"></script>
+<script>
+document.getElementById('cropbtn').addEventListener('click', function () {
+  var f = document.getElementById('cropform');
+  var cur = <?= json_encode(parse_crop($it['crop'])) ?>;
+  CropTool.open({ src: <?= json_encode(admin_url('original.php?id=' . $it['id'] . '&v=' . (int)$it['ver'])) ?>, ratio: <?= json_encode($it['crop_ratio']) ?>, crop: cur })
+    .then(function (v) {
+      if (!v) return;
+      f.crop.value = CropTool.cropString(v.crop); f.crop_ratio.value = v.crop ? v.ratio : '';
+      f.submit();
+    });
+});
+</script>
 <?php admin_foot();

@@ -7,17 +7,68 @@
   var go = document.getElementById('go');
   var chosen = [];
 
+  var cropBar = document.getElementById('cropall');
+  var cropAll = document.getElementById('cropall-r');
+  var CT = window.CropTool;
+
+  // section's default ratio, used for every picture not cropped by hand
+  function sectionRatio() { return (window.SECTION_ASPECT || {})[form.section_id.value] || ''; }
+  function autoCrop(f) {
+    if (f._manual) return;
+    f._ratio = cropAll ? cropAll.value : '';
+    f._crop = f._W ? CT.centered(f._W, f._H, f._ratio) : null;
+  }
+  // small preview of the cropped frame
+  function thumb(f) {
+    if (!f._th) return;
+    var c = f._crop || [0, 0, 1, 1];
+    f._th.style.backgroundImage = 'url("' + f._url + '")';
+    f._th.style.backgroundSize = (100 / c[2]) + '% ' + (100 / c[3]) + '%';
+    f._th.style.backgroundPosition = (c[2] < 1 ? c[0] / (1 - c[2]) * 100 : 0) + '% ' + (c[3] < 1 ? c[1] / (1 - c[3]) * 100 : 0) + '%';
+    var ar = f._W ? (c[2] * f._W) / (c[3] * f._H) : 1;
+    f._th.style.width = Math.round(44 * Math.min(2, Math.max(0.5, ar))) + 'px';
+    f._cb.textContent = f._crop ? 'Crop: ' + (f._ratio === 'free' ? 'free' : f._ratio) + (f._manual ? ' ✎' : '') : 'Crop';
+  }
+
   function render() {
     queue.innerHTML = '';
+    if (cropBar) cropBar.hidden = !chosen.length || !CT;
     chosen.forEach(function (f) {
       var li = document.createElement('li');
-      li.innerHTML = '<span class="fn"></span><input class="ti" type="text" placeholder="Title"><span class="st">ready</span>';
-      li.firstChild.textContent = f.name + ' (' + (f.size / 1048576).toFixed(1) + ' MB)';
+      li.innerHTML = '<span class="th"></span><span class="fn"></span><input class="ti" type="text" placeholder="Title">' +
+                     '<button type="button" class="link cb">Crop</button><span class="st">ready</span>';
+      li.querySelector('.fn').textContent = f.name + ' (' + (f.size / 1048576).toFixed(1) + ' MB)';
       f._ti = li.querySelector('.ti');
-      f._ti.value = f.name.replace(/\.[^.]+$/, '').replace(/[\s_\-]+/g, ' ').trim();
+      if (f._title === undefined) f._title = f.name.replace(/\.[^.]+$/, '').replace(/[\s_\-]+/g, ' ').trim();
+      f._ti.value = f._title;
+      f._ti.addEventListener('input', function () { f._title = f._ti.value; });
+      f._th = li.querySelector('.th');
+      f._cb = li.querySelector('.cb');
       f._li = li;
+      if (!CT) { f._cb.remove(); f._th.remove(); }
+      else {
+        if (!f._url) {
+          f._url = URL.createObjectURL(f);
+          var im = new Image();
+          im.onload = function () { f._W = im.naturalWidth; f._H = im.naturalHeight; autoCrop(f); thumb(f); };
+          im.src = f._url;
+        }
+        thumb(f);
+        f._cb.addEventListener('click', function () {
+          CT.open({ src: f._url, ratio: f._ratio, crop: f._crop }).then(function (v) {
+            if (!v) return;
+            f._ratio = v.crop ? v.ratio : ''; f._crop = v.crop; f._manual = true; thumb(f);
+          });
+        });
+      }
       queue.appendChild(li);
     });
+  }
+  function applyAll() { chosen.forEach(function (f) { autoCrop(f); thumb(f); }); }
+  if (cropAll) {
+    cropAll.value = sectionRatio();
+    cropAll.addEventListener('change', applyAll);
+    form.section_id.addEventListener('change', function () { cropAll.value = sectionRatio(); applyAll(); });
   }
   function add(list) {
     for (var i = 0; i < list.length; i++) {
@@ -40,6 +91,7 @@
     fd.delete('files[]');
     fd.append('files[]', f);
     fd.set('title', f._ti ? f._ti.value : '');
+    if (CT && f._W) { fd.set('crop', CT.cropString(f._crop)); fd.set('crop_ratio', f._crop ? f._ratio : ''); }
     f._li.className = '';
     f._li.lastChild.textContent = 'uploading…';
     return fetch(window.UPLOAD_URL, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'fetch' }, credentials: 'same-origin' })

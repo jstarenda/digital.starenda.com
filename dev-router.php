@@ -3,7 +3,7 @@
 // Mimics the live server: the .htaccess rewrites, and a real 404 for anything that does not exist.
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $file = __DIR__ . $path;
-if (preg_match('#^/(data|inc)/#', $path)) { http_response_code(403); return true; }
+if (preg_match('#^/(data|inc|uploads/_originals)/#', $path)) { http_response_code(403); return true; }
 if (preg_match('#^/work/([a-z0-9-]+)/?$#', $path, $m)) { $_GET['s'] = $m[1]; require __DIR__ . '/section.php'; return true; }
 if (preg_match('#^/about/?$#', $path)) { require __DIR__ . '/about.php'; return true; }
 if ($path === '/') { require __DIR__ . '/index.php'; return true; }

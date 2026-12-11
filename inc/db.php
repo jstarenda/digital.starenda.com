@@ -47,6 +47,16 @@ function migrate(PDO $pdo): void
         sort INTEGER NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     )');
+    // cropping: crop = "x,y,w,h" fractions of the uncropped picture ('' = whole), crop_ratio = ratio chosen in the crop tool,
+    // ver = bumped on every re-crop so browsers fetch the new file; sections.aspect = default crop ratio for new uploads
+    $have = array_column($pdo->query('PRAGMA table_info(items)')->fetchAll(), 'name');
+    foreach (['crop' => 'TEXT NOT NULL DEFAULT ""', 'crop_ratio' => 'TEXT NOT NULL DEFAULT ""', 'ver' => 'INTEGER NOT NULL DEFAULT 0'] as $col => $def) {
+        if (!in_array($col, $have, true)) { $pdo->exec("ALTER TABLE items ADD COLUMN $col $def"); }
+    }
+    $have = array_column($pdo->query('PRAGMA table_info(sections)')->fetchAll(), 'name');
+    if (!in_array('aspect', $have, true)) {
+        $pdo->exec('ALTER TABLE sections ADD COLUMN aspect TEXT NOT NULL DEFAULT ""');
+    }
     $pdo->exec('CREATE INDEX IF NOT EXISTS idx_items_section ON items(section_id, sort, id)');
 
     // First run: starter sections so uploading works immediately
