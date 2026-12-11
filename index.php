@@ -1,5 +1,5 @@
 <?php
-// Home (design option): a dimmed random hero picture, a large title, gallery cards on top of it,
+// Home (design option): a dimmed random hero picture, gallery cards on top of it,
 // and every gallery with its subgalleries below.
 require __DIR__ . '/inc/bootstrap.php';
 
@@ -26,10 +26,7 @@ page_head(setting('site_name') . (setting('tagline') !== '' ? ' — ' . setting(
   <section class="hero">
     <?php if ($hero): ?><img class="hero-img" src="<?= e(img_large($hero)) ?>" alt=""><?php endif; ?>
     <div class="hero-shade"></div>
-    <div class="hero-text">
-      <h1><?= e(setting('site_name')) ?></h1>
-      <?php if (setting('tagline') !== ''): ?><p><?= e(setting('tagline')) ?></p><?php endif; ?>
-    </div>
+    <h1 class="vh"><?= e(setting('site_name')) ?></h1>
     <nav class="gcards" aria-label="Galleries">
       <?php foreach ($tree as $m): $c = cover_of($all, section_family_ids((int)$m['id'])); ?>
         <a class="gcard" href="<?= e(url('work/' . $m['slug'])) ?>">
