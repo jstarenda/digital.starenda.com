@@ -68,7 +68,10 @@
       var sum = 0;
       for (var k = r[0]; k < r[1]; k++) sum += ar[k];
       var h = (W - gap * (r[1] - r[0] - 1)) / sum;
-      if (h > hmax) h = hmax;                            // too few pieces to fill a row: keep them at a sensible size
+      // Too few pieces to fill a row at the usual sizes (e.g. 3 tall portraits): let the row
+      // grow until it spans the page, but never taller than most of the screen.
+      var hcap = Math.max(hmax, (window.innerHeight || 800) * 0.85);
+      if (h > hcap) h = hcap;
       h -= 0.01;                                         // subpixel safety so a row never wraps
       for (var k2 = r[0]; k2 < r[1]; k2++) {
         var t = vis[k2];
