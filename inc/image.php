@@ -91,14 +91,32 @@ function load_master(array $item)
     return @imagecreatefromjpeg($m);
 }
 
-// Write the web copy of a piece from $src (the uncropped picture) and the crop; updates size and version.
-function render_web_copy(array $item, $src, ?array $crop): bool
+function clean_angle($a): float
+{
+    $a = round((float)$a, 2);
+    return abs($a) < 0.05 ? 0.0 : max(-45.0, min(45.0, $a));
+}
+
+// Write the web copy of a piece from $src (the uncropped picture), the crop and the straightening
+// ($angle degrees clockwise, turned around the center; the crop is measured on the picture's own frame).
+// Updates size and version.
+function render_web_copy(array $item, $src, ?array $crop, float $angle = 0.0): bool
 {
     $sw = imagesx($src); $sh = imagesy($src);
     [$x, $y, $w, $h] = $crop ?: [0, 0, 1, 1];
-    $cx = (int)round($x * $sw); $cy = (int)round($y * $sh);
-    $cw = max(1, min($sw - $cx, (int)round($w * $sw))); $ch = max(1, min($sh - $cy, (int)round($h * $sh)));
-    $large = resized_copy($src, $cw, $ch, LARGE_MAX, $cx, $cy);
+    $ox = 0; $oy = 0; $turned = null;
+    if ($angle != 0.0) {
+        @set_time_limit(120);
+        $turned = imagerotate($src, -$angle, imagecolorallocate($src, 255, 255, 255));   // GD turns counter-clockwise
+        if ($turned) {
+            $ox = (imagesx($turned) - $sw) / 2; $oy = (imagesy($turned) - $sh) / 2;   // the frame sits centered in the bigger turned image
+        }
+    }
+    $from = $turned ?: $src;
+    $cx = max(0, (int)round($x * $sw + $ox)); $cy = max(0, (int)round($y * $sh + $oy));
+    $cw = max(1, min(imagesx($from) - $cx, (int)round($w * $sw))); $ch = max(1, min(imagesy($from) - $cy, (int)round($h * $sh)));
+    $large = resized_copy($from, $cw, $ch, LARGE_MAX, $cx, $cy);
+    if ($turned) { imagedestroy($turned); }
     imageinterlace($large, true);
     $ok = imagejpeg($large, UPLOAD_DIR . '/' . $item['filename'], JPEG_QUALITY);
     $ow = imagesx($large); $oh = imagesy($large);
@@ -110,22 +128,23 @@ function render_web_copy(array $item, $src, ?array $crop): bool
 }
 
 // Crop (or un-crop) an existing piece. $ratio is the label remembered for the crop tool ('' / 'free' / '3:2'...).
-function crop_item(array $item, ?array $crop, string $ratio): array
+function crop_item(array $item, ?array $crop, string $ratio, float $angle = 0.0): array
 {
     if (!function_exists('imagecreatetruecolor')) { return ['ok' => false, 'error' => 'PHP GD extension is not installed on this server']; }
     $src = load_master($item);
     if (!$src) { return ['ok' => false, 'error' => 'Could not read the picture (is /uploads writable?)']; }
-    $ok = render_web_copy($item, $src, $crop);
+    $angle = $crop ? clean_angle($angle) : 0.0;
+    $ok = render_web_copy($item, $src, $crop, $angle);
     imagedestroy($src);
     if (!$ok) { return ['ok' => false, 'error' => 'Could not save the picture (is /uploads writable?)']; }
-    db()->prepare('UPDATE items SET crop = ?, crop_ratio = ? WHERE id = ?')->execute([crop_string($crop), $crop ? $ratio : '', $item['id']]);
+    db()->prepare('UPDATE items SET crop = ?, crop_ratio = ?, rotate = ? WHERE id = ?')->execute([crop_string($crop), $crop ? $ratio : '', $angle, $item['id']]);
     return ['ok' => true, 'error' => ''];
 }
 
 /**
  * Process one uploaded file and add it to the gallery.
  * $meta: title, caption, tags, featured, crop ("x,y,w,h" fractions, "none" for the whole picture,
- *        missing = use the section's default ratio), crop_ratio
+ *        missing = use the section's default ratio), crop_ratio, angle (straightening, degrees clockwise)
  * Returns ['ok' => bool, 'error' => string, 'id' => int]
  */
 function process_upload(array $f, int $section_id, array $meta = []): array
@@ -205,24 +224,25 @@ function process_upload(array $f, int $section_id, array $meta = []): array
     } else {
         $crop = parse_crop($cs);
     }
+    $angle = $crop ? clean_angle($meta['angle'] ?? 0) : 0.0;
 
     $title = trim((string)($meta['title'] ?? ''));
     if ($title === '') {
         $title = trim(preg_replace('/[\s_\-]+/', ' ', pathinfo($f['name'], PATHINFO_FILENAME)));
     }
-    $st = db()->prepare('INSERT INTO items (section_id, title, caption, filename, width, height, tags, featured, crop, crop_ratio)
-                         VALUES (?, ?, ?, ?, 0, 0, ?, ?, ?, ?)');
+    $st = db()->prepare('INSERT INTO items (section_id, title, caption, filename, width, height, tags, featured, crop, crop_ratio, rotate)
+                         VALUES (?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?)');
     $st->execute([
         $section_id, $title, trim((string)($meta['caption'] ?? '')), $rel . '/' . $name,
         implode(', ', parse_tags((string)($meta['tags'] ?? ''))),
-        !empty($meta['featured']) ? 1 : 0, crop_string($crop), $crop ? $ratio : '',
+        !empty($meta['featured']) ? 1 : 0, crop_string($crop), $crop ? $ratio : '', $angle,
     ]);
     $item = get_item((int)db()->lastInsertId());
 
     // keep the uncropped picture privately, then write the (cropped) web copy
     $master = resized_copy($src, $sw, $sh, MASTER_MAX);
     imagedestroy($src);
-    $ok = imagejpeg($master, master_path((int)$item['id']), MASTER_QUALITY) && render_web_copy($item, $master, $crop);
+    $ok = imagejpeg($master, master_path((int)$item['id']), MASTER_QUALITY) && render_web_copy($item, $master, $crop, $angle);
     imagedestroy($master);
     if (!$ok) {
         delete_item_files($item);

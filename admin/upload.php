@@ -29,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $sid  = (int)($_POST['section_id'] ?? 0);
     $meta = ['tags' => (string)($_POST['tags'] ?? ''), 'featured' => !empty($_POST['featured']), 'title' => (string)($_POST['title'] ?? ''), 'caption' => (string)($_POST['caption'] ?? ''),
-             'crop' => (string)($_POST['crop'] ?? ''), 'crop_ratio' => (string)($_POST['crop_ratio'] ?? '')];
+             'crop' => (string)($_POST['crop'] ?? ''), 'crop_ratio' => (string)($_POST['crop_ratio'] ?? ''), 'angle' => (float)($_POST['angle'] ?? 0)];
     $results = [];
     foreach (normalize_files($_FILES['files'] ?? null) as $f) {
         if ($f['error'] === UPLOAD_ERR_NO_FILE) { continue; }

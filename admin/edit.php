@@ -14,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect(admin_url('items.php?section=' . $it['section_id']));
     }
     if (($_POST['action'] ?? '') === 'crop') {
-        $r = crop_item($it, parse_crop((string)($_POST['crop'] ?? '')), (string)($_POST['crop_ratio'] ?? ''));
+        $r = crop_item($it, parse_crop((string)($_POST['crop'] ?? '')), (string)($_POST['crop_ratio'] ?? ''), (float)($_POST['angle'] ?? 0));
         flash($r['ok'] ? 'Crop saved.' : $r['error'], $r['ok'] ? 'ok' : 'err');
         redirect(admin_url('edit.php?id=' . $it['id']));
     }
@@ -37,9 +37,9 @@ admin_head('Edit artwork', 'items');
   <div class="preview"><img src="<?= e(img_large($it)) ?>" alt="">
     <form method="post" class="cropnote" id="cropform">
       <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$it['id'] ?>"><input type="hidden" name="action" value="crop">
-      <input type="hidden" name="crop" value=""><input type="hidden" name="crop_ratio" value="">
+      <input type="hidden" name="crop" value=""><input type="hidden" name="crop_ratio" value=""><input type="hidden" name="angle" value="0">
       <button type="button" class="btn ghost" id="cropbtn">Crop…</button>
-      <span class="muted"><?= $it['crop'] !== '' ? 'Cropped' . ($it['crop_ratio'] !== '' ? ' to ' . e($it['crop_ratio'] === 'free' ? 'a free shape' : $it['crop_ratio']) : '') . '. The whole picture is kept, so you can change or undo this.' : 'Not cropped.' ?></span>
+      <span class="muted"><?= $it['crop'] !== '' ? 'Cropped' . ($it['crop_ratio'] !== '' ? ' to ' . e($it['crop_ratio'] === 'free' ? 'a free shape' : $it['crop_ratio']) : '') . ((float)$it['rotate'] ? ', straightened ' . e(rtrim(rtrim(number_format((float)$it['rotate'], 1), '0'), '.')) . '°' : '') . '. The whole picture is kept, so you can change or undo this.' : 'Not cropped.' ?></span>
     </form>
   </div>
   <form method="post" class="panel">
@@ -68,10 +68,10 @@ admin_head('Edit artwork', 'items');
 document.getElementById('cropbtn').addEventListener('click', function () {
   var f = document.getElementById('cropform');
   var cur = <?= json_encode(parse_crop($it['crop'])) ?>;
-  CropTool.open({ src: <?= json_encode(admin_url('original.php?id=' . $it['id'] . '&v=' . (int)$it['ver'])) ?>, ratio: <?= json_encode($it['crop_ratio']) ?>, crop: cur })
+  CropTool.open({ src: <?= json_encode(admin_url('original.php?id=' . $it['id'] . '&v=' . (int)$it['ver'])) ?>, ratio: <?= json_encode($it['crop_ratio']) ?>, crop: cur, angle: <?= json_encode((float)$it['rotate']) ?> })
     .then(function (v) {
       if (!v) return;
-      f.crop.value = CropTool.cropString(v.crop); f.crop_ratio.value = v.crop ? v.ratio : '';
+      f.crop.value = CropTool.cropString(v.crop); f.crop_ratio.value = v.crop ? v.ratio : ''; f.angle.value = v.angle || 0;
       f.submit();
     });
 });

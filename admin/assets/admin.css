@@ -133,6 +133,13 @@ details { margin: 4px 0 8px; } details summary { cursor: pointer; color: var(--d
 .cropbox b[data-h=se] { right: -3px; bottom: -3px; border-left: 0; border-top: 0; cursor: nwse-resize; }
 .cropfoot { display: flex; align-items: center; gap: 10px; }
 .cropfoot .grow { flex: 1; }
+.cropfoot { flex-wrap: wrap; }
+.cropfoot .tiltl { display: flex; align-items: center; gap: 8px; margin: 0; }
+.cropfoot .tilt { width: 200px; accent-color: #ddd; }
+.cropfoot .tiltv { min-width: 42px; color: #ddd; text-transform: none; letter-spacing: 0; font-size: 13px; }
+.zoomb { display: flex; gap: 4px; } .zoomb .rbtn { width: 32px; padding: 4px 0; font-size: 16px; line-height: 1; }
+.cropwrap img { transform-origin: 50% 50%; }
+.cropbox.tilting { background-image: linear-gradient(rgba(255,255,255,.14) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.14) 1px, transparent 1px); background-size: 8.333% 8.333%; }
 .queue li .th { flex: 0 0 auto; height: 44px; width: 44px; background: #222 center / cover no-repeat; }
 .queue li .cb { flex: 0 0 auto; white-space: nowrap; }
 .cropall { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
