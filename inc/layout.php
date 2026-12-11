@@ -14,7 +14,6 @@ function page_head(string $title, string $class = 'page', string $current = '', 
 <?php endif; ?>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23000'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23ddd' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="<?= e(asset('assets/css/site.css')) ?>">
-<script src="<?= e(asset('assets/js/transitions.js')) ?>"></script>
 <noscript><style>.tile img{opacity:1}</style></noscript>
 </head>
 <body class="<?= e($class) ?><?= $banner ? ' has-banner' : '' ?>">
