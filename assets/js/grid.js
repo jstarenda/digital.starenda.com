@@ -13,9 +13,10 @@
   });
 
   /* ---- justified rows ----
-     Every row is filled edge to edge at one shared height. The last, unfinished row
-     uses the same height as the row above it, so photos of the same shape come out
-     the same size everywhere instead of the last row shrinking or growing on its own.
+     Pieces are split into rows as evenly as possible, and every row, the last one
+     included, is stretched edge to edge. The split is chosen over the whole gallery at
+     once (not greedily row by row) so all rows end up close to one height: 8 similar
+     pieces become 4 + 4, not 5 + 3, and there is no short leftover row at the end.
      (The CSS flex layout in site.css stays as the fallback if this script doesn't run.) */
   function layout() {
     var cs = getComputedStyle(grid);
@@ -25,32 +26,58 @@
     var gap = parseFloat(cs.columnGap) || 0;
     if (!W) return;
     var vis = tiles.filter(function (t) { return !t.classList.contains('hide'); });
-    var row = [], sum = 0, lastH = target;
-    function place(items, h) {
-      items.forEach(function (t) {
-        var w = parseFloat(t.dataset.ar || 1.5) * h;
+    var n = vis.length;
+    if (!n) return;
+    var ar = vis.map(function (t) { return parseFloat(t.dataset.ar) || 1.5; });
+    var total = ar.reduce(function (x, y) { return x + y; }, 0);
+    // Try every possible number of rows k. Each k has an "ideal" row height hk (what the rows
+    // would get if the pieces split perfectly evenly). For each k, find the split into exactly
+    // k rows whose row heights stay closest to hk (even rows), then pick the k that is both
+    // even and close to the typical height --h.
+    var bestScore = Infinity, bestFrom = null;
+    for (var k = 1; k <= n; k++) {
+      var hk = (k * W - gap * (n - k)) / total;
+      // more rows = fewer pieces per row = taller pieces
+      if (hk < target * 0.5 && k < n) continue;        // too few rows: pieces would be tiny
+      if (hk > hmax * 1.15 && k > 1) break;            // too many rows: pieces would be huge
+      // cost[r][i] = best cost of putting the first i pieces into r rows
+      var cost = [[0]], from = [[0]];
+      for (var r = 1; r <= k; r++) {
+        cost[r] = []; from[r] = [];
+        for (var i = r; i <= n - (k - r); i++) {
+          cost[r][i] = Infinity;
+          var sum = 0;
+          for (var j = i - 1; j >= r - 1 && i - j <= 12; j--) {      // at most 12 pieces in a row
+            sum += ar[j];
+            if (cost[r - 1][j] === undefined || cost[r - 1][j] === Infinity) continue;
+            var h = (W - gap * (i - j - 1)) / sum;
+            var d = (h - hk) / hk;
+            var c = cost[r - 1][j] + d * d;
+            if (c < cost[r][i]) { cost[r][i] = c; from[r][i] = j; }
+          }
+        }
+      }
+      var lg = Math.log(Math.min(hk, hmax) / target);
+      if (lg > 0) lg *= 1.25;                          // between two even layouts, lean toward the smaller pieces
+      var score = 6 * cost[k][n] / k + lg * lg + (hk > hmax ? 1 : 0);   // unevenness averaged per row
+      if (score < bestScore) { bestScore = score; bestFrom = { k: k, from: from }; }
+    }
+    var rows = [];
+    for (var e = n, rr = bestFrom.k; rr > 0; rr--) { var st = bestFrom.from[rr][e]; rows.unshift([st, e]); e = st; }
+    rows.forEach(function (r) {
+      var sum = 0;
+      for (var k = r[0]; k < r[1]; k++) sum += ar[k];
+      var h = (W - gap * (r[1] - r[0] - 1)) / sum;
+      if (h > hmax) h = hmax;                            // too few pieces to fill a row: keep them at a sensible size
+      h -= 0.01;                                         // subpixel safety so a row never wraps
+      for (var k2 = r[0]; k2 < r[1]; k2++) {
+        var t = vis[k2];
         t.style.flex = 'none';
         t.style.maxWidth = 'none';
-        t.style.width = w + 'px';
+        t.style.width = (ar[k2] * h) + 'px';
         t.style.height = h + 'px';
-      });
-    }
-    vis.forEach(function (t) {
-      row.push(t); sum += parseFloat(t.dataset.ar || 1.5);
-      var free = W - gap * (row.length - 1);
-      if (sum * target >= free) {                       // row is full: stretch it to the exact width
-        var h = free / sum;
-        if (h > hmax && row.length === 1) h = hmax;     // a single very wide piece: don't blow it up
-        // round widths down a hair so subpixel rounding never wraps the last tile
-        place(row, Math.min(h, hmax) - 0.01);
-        lastH = Math.min(h, hmax);
-        row = []; sum = 0;
       }
     });
-    if (row.length) {                                    // unfinished last row: same height as the rows above
-      var free = W - gap * (row.length - 1);
-      place(row, Math.min(lastH, free / sum) - 0.01);
-    }
     grid.classList.add('jsrows');
   }
   layout();
