@@ -9,6 +9,7 @@
   --hair: rgba(255, 255, 255, .11);   /* the 1px hairline around every piece: raise .11 to see it more, 0 to remove */
   --maxscale: 1;                       /* 1 = never show a piece larger than its real pixel size (keeps small images sharp); raise to allow enlarging */
   --gut: 16px;                         /* breathing room around a piece in the slideshow / lightbox */
+  --edge: 22px;                        /* side margin shared by the header pills and the page content, so their edges line up */
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
@@ -99,7 +100,7 @@ body.tray-open #tray { transform: none; }
 .empty { height: 100vh; display: flex; align-items: center; justify-content: center; color: var(--dim); }
 
 /* ---------- one header on every page: pills top right (and the name top left, except on the home page) ---------- */
-.chips { padding: 18px 22px; }
+.chips { padding: 18px var(--edge); }
 .chips .chip { background: rgba(14, 14, 14, .72); border-radius: 999px; padding: 11px 22px; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, .08); }
 .chips .chip.sub { padding: 8px 18px; background: rgba(14, 14, 14, .6); }
 
@@ -113,8 +114,8 @@ body.tray-open #tray { transform: none; }
 .has-banner .filters a, .has-banner .filters button { background: rgba(14, 14, 14, .45); }
 
 /* ---------- section page ---------- */
-.wrap { padding: 8px 15px 70px; max-width: 1900px; margin: 0 auto; }
-.wrap.narrow { max-width: 720px; }
+.wrap { padding: 8px var(--edge) 70px; }
+.wrap.narrow > * { max-width: 720px; }
 h1 { font-weight: 300; font-size: 24px; letter-spacing: .02em; margin: 14px 0 6px; color: #eee; }
 .desc, .prose { color: var(--dim); max-width: 70ch; margin: 0 0 8px; }
 .prose { color: #bbb; font-size: 15px; line-height: 1.7; }
@@ -167,20 +168,19 @@ h1 { font-weight: 300; font-size: 24px; letter-spacing: .02em; margin: 14px 0 6p
 .lb .arrow { position: absolute; }
 
 @media (max-width: 640px) {
-  .chips { padding: 10px; }
   .chips .navs { align-items: flex-start; margin-left: 0; width: 100%; }
   .chip { padding: 8px 10px; gap: 4px 14px; }
   .chip .name { font-size: 16px; }
   .arrow { display: none; }
   #caption .sec, #caption .sub { display: none; }
   .grid { --h: 150px; --hmax: 260px; gap: 6px; }
-  .wrap { padding: 4px 10px 60px; }
+  .wrap { padding: 4px var(--edge) 60px; }
 }
 
 /* ---------- home, hero option ---------- */
 body.landing { background: #0b0b0b; }
 .landing .chips { position: absolute; left: 0; right: 0; top: 0; }
-.hero { position: relative; min-height: max(560px, 82vh); min-height: max(560px, 82svh); display: flex; flex-direction: column; justify-content: flex-end; padding: 0 clamp(20px, 4vw, 56px) 30px; overflow: hidden; background: #111; }
+.hero { position: relative; min-height: max(560px, 82vh); min-height: max(560px, 82svh); display: flex; flex-direction: column; justify-content: flex-end; padding: 0 var(--edge) 30px; overflow: hidden; background: #111; }
 .hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(.52) saturate(.9); }
 .hero-shade { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(11, 11, 11, .6) 0%, rgba(11, 11, 11, 0) 28%, rgba(11, 11, 11, 0) 40%, rgba(11, 11, 11, .88) 100%); }
 .hero-text { position: relative; z-index: 2; margin-bottom: clamp(22px, 4.5vh, 48px); }
@@ -196,10 +196,10 @@ body.landing { background: #0b0b0b; }
 .gcard .gt b { font-size: 17px; font-weight: 500; letter-spacing: -.01em; }
 .gcard .gt small { color: #9a9a9a; font-size: 12.5px; }
 .gcard svg { width: 20px; height: 20px; fill: none; stroke: #bbb; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.hero-credit { position: absolute; z-index: 2; right: clamp(20px, 4vw, 56px); top: 84px; color: #8d8d8d; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+.hero-credit { position: absolute; z-index: 2; right: var(--edge); top: 84px; color: #8d8d8d; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
 .hero-credit:hover { color: #ddd; }
 
-.galleries { padding: clamp(40px, 7vw, 90px) clamp(20px, 4vw, 56px) 30px; max-width: 1700px; margin: 0 auto; }
+.galleries { padding: clamp(40px, 7vw, 90px) var(--edge) 30px; }
 .ggroup { margin-bottom: clamp(36px, 5vw, 64px); }
 .gh { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 16px; border-bottom: 1px solid #242424; padding-bottom: 12px; }
 .gh h2 { margin: 0; font-size: clamp(22px, 2.6vw, 32px); font-weight: 500; letter-spacing: -.025em; color: #d6d6d6; }
@@ -213,7 +213,8 @@ body.landing { background: #0b0b0b; }
 .gtile b { font-size: 15px; font-weight: 500; color: #f0f0f0; }
 .gtile small { color: #aaa; font-size: 12px; }
 @media (max-width: 640px) {
-  .chips { padding: 12px; }
+  :root { --edge: 12px; }
+  .chips { padding: 12px var(--edge); }
   .chips .chip { border-radius: 22px; padding: 10px 16px; }
   .has-banner main > h1:first-child { margin-top: 40px; }
   .hero-credit { display: none; }
