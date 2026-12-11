@@ -29,41 +29,48 @@
     var n = vis.length;
     if (!n) return;
     var ar = vis.map(function (t) { return parseFloat(t.dataset.ar) || 1.5; });
-    var total = ar.reduce(function (x, y) { return x + y; }, 0);
-    // Try every possible number of rows k. Each k has an "ideal" row height hk (what the rows
-    // would get if the pieces split perfectly evenly). For each k, find the split into exactly
-    // k rows whose row heights stay closest to hk (even rows), then pick the k that is both
-    // even and close to the typical height --h.
+    var ONE_PER_ROW = 700;                               // grid narrower than this (px): one piece per row
     var bestScore = Infinity, bestFrom = null;
-    for (var k = 1; k <= n; k++) {
-      var hk = (k * W - gap * (n - k)) / total;
-      // more rows = fewer pieces per row = taller pieces
-      if (hk < target * 0.5 && k < n) continue;        // too few rows: pieces would be tiny
-      if (hk > hmax * 1.15 && k > 1) break;            // too many rows: pieces would be huge
-      // cost[r][i] = best cost of putting the first i pieces into r rows
-      var cost = [[0]], from = [[0]];
-      for (var r = 1; r <= k; r++) {
-        cost[r] = []; from[r] = [];
-        for (var i = r; i <= n - (k - r); i++) {
-          cost[r][i] = Infinity;
-          var sum = 0;
-          for (var j = i - 1; j >= r - 1 && i - j <= 12; j--) {      // at most 12 pieces in a row
-            sum += ar[j];
-            if (cost[r - 1][j] === undefined || cost[r - 1][j] === Infinity) continue;
-            var h = (W - gap * (i - j - 1)) / sum;
-            var d = (h - hk) / hk;
-            var c = cost[r - 1][j] + d * d;
-            if (c < cost[r][i]) { cost[r][i] = c; from[r][i] = j; }
+    if (W >= ONE_PER_ROW) {
+      var total = ar.reduce(function (x, y) { return x + y; }, 0);
+      // Try every possible number of rows k. Each k has an "ideal" row height hk (what the rows
+      // would get if the pieces split perfectly evenly). For each k, find the split into exactly
+      // k rows whose row heights stay closest to hk (even rows), then pick the k that is both
+      // even and close to the typical height --h.
+      for (var k = 1; k <= n; k++) {
+        var hk = (k * W - gap * (n - k)) / total;
+        // more rows = fewer pieces per row = taller pieces
+        if (hk < target * 0.5 && k < n) continue;        // too few rows: pieces would be tiny
+        if (hk > hmax * 1.15 && k > 1) break;            // too many rows: pieces would be huge
+        // cost[r][i] = best cost of putting the first i pieces into r rows
+        var cost = [[0]], from = [[0]];
+        for (var r = 1; r <= k; r++) {
+          cost[r] = []; from[r] = [];
+          for (var i = r; i <= n - (k - r); i++) {
+            cost[r][i] = Infinity;
+            var sum = 0;
+            for (var j = i - 1; j >= r - 1 && i - j <= 12; j--) {      // at most 12 pieces in a row
+              sum += ar[j];
+              if (cost[r - 1][j] === undefined || cost[r - 1][j] === Infinity) continue;
+              var h = (W - gap * (i - j - 1)) / sum;
+              var d = (h - hk) / hk;
+              var c = cost[r - 1][j] + d * d;
+              if (c < cost[r][i]) { cost[r][i] = c; from[r][i] = j; }
+            }
           }
         }
-      }
-      var lg = Math.log(Math.min(hk, hmax) / target);
-      if (lg > 0) lg *= 1.25;                          // between two even layouts, lean toward the smaller pieces
-      var score = 6 * cost[k][n] / k + lg * lg + (hk > hmax ? 1 : 0);   // unevenness averaged per row
-      if (score < bestScore) { bestScore = score; bestFrom = { k: k, from: from }; }
+        var lg = Math.log(Math.min(hk, hmax) / target);
+        if (lg > 0) lg *= 1.25;                          // between two even layouts, lean toward the smaller pieces
+        var score = 6 * cost[k][n] / k + lg * lg + (hk > hmax ? 1 : 0);   // unevenness averaged per row
+        if (score < bestScore) { bestScore = score; bestFrom = { k: k, from: from }; }
+    }
     }
     var rows = [];
-    for (var e = n, rr = bestFrom.k; rr > 0; rr--) { var st = bestFrom.from[rr][e]; rows.unshift([st, e]); e = st; }
+    if (W < ONE_PER_ROW) {                               // phones / narrow windows: one piece per row, full width
+      for (var q = 0; q < n; q++) rows.push([q, q + 1]);
+    } else {
+      for (var e = n, rr = bestFrom.k; rr > 0; rr--) { var st = bestFrom.from[rr][e]; rows.unshift([st, e]); e = st; }
+    }
     rows.forEach(function (r) {
       var sum = 0;
       for (var k = r[0]; k < r[1]; k++) sum += ar[k];
