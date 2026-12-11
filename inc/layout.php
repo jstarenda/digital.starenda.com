@@ -51,6 +51,16 @@ function page_head(string $title, string $class = 'page', string $current = '', 
         <a href="<?= e(url('work/' . $x['slug'])) ?>" class="<?= $current === $x['slug'] ? 'on' : '' ?>"><?= e($x['title']) ?></a>
       <?php endforeach; ?>
     </nav>
+    <?php $curSub = 'All'; foreach ($subs as $x) { if ($current === $x['slug']) { $curSub = $x['title']; } } ?>
+    <details class="chip subdd">
+      <summary><?= e($curSub) ?><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+      <div class="subdd-list">
+        <a href="<?= e(url('work/' . $mainSlug)) ?>" class="<?= $current === $mainSlug ? 'on' : '' ?>">All</a>
+        <?php foreach ($subs as $x): ?>
+          <a href="<?= e(url('work/' . $x['slug'])) ?>" class="<?= $current === $x['slug'] ? 'on' : '' ?>"><?= e($x['title']) ?></a>
+        <?php endforeach; ?>
+      </div>
+    </details>
     <?php endif; ?>
   </div>
 </header>
