@@ -1,7 +1,7 @@
 <?php
 // Shared page frame for the public site.
 
-function page_head(string $title, string $class = 'page', string $current = '', string $description = ''): void
+function page_head(string $title, string $class = 'page', string $current = '', string $description = '', ?array $banner = null): void
 {
     $name = setting('site_name');
     ?><!doctype html>
@@ -16,7 +16,10 @@ function page_head(string $title, string $class = 'page', string $current = '', 
 <link rel="stylesheet" href="<?= e(asset('assets/css/site.css')) ?>">
 <noscript><style>.tile img{opacity:1}</style></noscript>
 </head>
-<body class="<?= e($class) ?>">
+<body class="<?= e($class) ?><?= $banner ? ' has-banner' : '' ?>">
+<?php if ($banner): ?>
+<div class="banner" aria-hidden="true"><img src="<?= e(img_large($banner)) ?>" alt=""></div>
+<?php endif; ?>
 <?php
     $cur  = $current !== '' ? section_by_slug($current) : null;
     $mainId = $cur ? ((int)$cur['parent_id'] ?: (int)$cur['id']) : 0;
