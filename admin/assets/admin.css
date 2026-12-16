@@ -146,3 +146,17 @@ details { margin: 4px 0 8px; } details summary { cursor: pointer; color: var(--d
 .cropall label { margin: 0; }
 .cropall select { width: auto; margin: 0; display: inline-block; }
 .preview .cropnote { line-height: 1.5; padding: 10px 12px; display: flex; gap: 12px; align-items: center; border-top: 1px solid var(--line); }
+
+/* Home feature: star on each picture is an on/off switch; the bar button lights up while showing only Home pictures */
+.card { position: relative; }
+.homestar { position: absolute; top: 8px; right: 8px; z-index: 2; width: 38px; height: 38px; border-radius: 50%; border: 0; cursor: pointer;
+  background: rgba(0,0,0,.55); color: #fff; font-size: 22px; line-height: 38px; padding: 0; text-align: center; }
+.homestar:hover { background: rgba(0,0,0,.8); }
+.homestar.on { color: #e3c477; background: rgba(0,0,0,.7); }
+.homestar:disabled { opacity: .6; }
+.card.off img { opacity: .45; }
+.homebtn .n { opacity: .7; margin-left: 4px; }
+.btn.ghost.homebtn.on { background: #e3c477; border-color: #e3c477; color: #111; }
+.movebar label.check, .movebar .homebtn { white-space: nowrap; }
+.toolbar .filters { display: flex; gap: 10px; flex-wrap: wrap; }
+.toolbar .filters select { width: auto; }
