@@ -93,7 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $tree = section_tree();
 $mains = array_map(fn($m) => ['id' => (int)$m['id'], 'title' => $m['title']], $tree);
 
-// $pics = the artwork of the whole main section, offered as backgrounds; $main = the main section a subsection belongs to
+// $pics = the pictures offered as backgrounds: a subsection's own, or for a main section everything in it and its subsections; $main = the main section a subsection belongs to
 function section_form(array $s, array $mains, array $pics, ?array $main): void
 {
     $isSub = $main !== null;
@@ -170,7 +170,7 @@ admin_head('Sections', 'sections');
 <div class="group">
   <?php section_form($m, $mains, $pics, null); ?>
   <div class="subs">
-    <?php foreach ($m['subs'] as $s): section_form($s + ['subs' => []], $mains, $pics, $m); endforeach; ?>
+    <?php foreach ($m['subs'] as $s): section_form($s + ['subs' => []], $mains, array_slice(items_in_section((int)$s['id']), 0, 120), $m); endforeach; ?>
     <form method="post" class="inline-add">
       <?= csrf_field() ?><input type="hidden" name="action" value="add"><input type="hidden" name="parent_id" value="<?= (int)$m['id'] ?>">
       <input type="text" name="title" placeholder="New subsection of <?= e($m['title']) ?>" required>
