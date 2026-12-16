@@ -36,7 +36,6 @@ page_head(setting('site_name') . (setting('tagline') !== '' ? ' — ' . setting(
         </a>
       <?php endforeach; ?>
     </nav>
-    <?php if ($hero): ?><a class="hero-credit" href="<?= e(url('work/' . $hero['sslug'])) ?>"><?= e($hero['title'] !== '' ? $hero['title'] : $hero['stitle']) ?></a><?php endif; ?>
   </section>
 
   <section class="galleries">

@@ -176,6 +176,14 @@ function items_in_section(int $id): array
     return db()->query('SELECT * FROM items WHERE section_id IN (' . ($ids !== '' ? $ids : '0') . ') ORDER BY sort, id DESC')->fetchAll();
 }
 
+// Title to show visitors: empty when it is just a camera file name (IMG_5768, DSC01234, PXL_2024..., 20231216_052851)
+function shown_title(array $item): string
+{
+    $t = trim((string)($item['title'] ?? ''));
+    if (preg_match('/^(img|dsc|dscn|dscf|pxl|mvimg|p|_mg|photo|image|screenshot)?[\s_-]*[\d_\s-]{3,}(\.\w+)?$/i', $t)) { return ''; }
+    return $t;
+}
+
 // Banner photo for the top of a page: a random wide piece (featured ones first), or any piece
 function banner_item(array $items): ?array
 {
