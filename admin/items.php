@@ -38,6 +38,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $on = $it['featured'] ? 0 : 1;
         db()->prepare('UPDATE items SET featured = ? WHERE id = ?')->execute([$on, $id]);
         if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'fetch') { header('Content-Type: application/json'); echo json_encode(['ok' => true, 'featured' => $on]); exit; }
+    } elseif ($it && $act === 'bgitem' && ($sec = section_by_id((int)($_POST['sec'] ?? 0)))) {
+        set_section_background($sec, 'item:' . $id);                     // this picture becomes the background of that page
+        flash('Now the background of the “' . $sec['title'] . '” page.');
     } elseif ($it && $act === 'delete') {
         delete_item_files($it);
         db()->prepare('DELETE FROM items WHERE id = ?')->execute([$id]);
@@ -60,6 +63,9 @@ $rows  = db()->query('SELECT i.*, s.title AS section_title FROM items i JOIN sec
                      ' ORDER BY i.sort, i.id DESC LIMIT ' . $per . ' OFFSET ' . (($page - 1) * $per))->fetchAll();
 $pages = max(1, (int)ceil($total / $per));
 $choices = section_choices();
+$allSecs = array_column(sections(), null, 'id');
+$bgOf = [];                                                            // picture id => titles of the pages it is the background of
+foreach ($allSecs as $sx) { if ((int)$sx['bg_item'] && $sx['bg_file'] === '') { $bgOf[(int)$sx['bg_item']][] = $sx['title']; } }
 
 admin_head('Artwork', 'items');
 ?>
@@ -104,11 +110,18 @@ admin_head('Artwork', 'items');
     <label class="sel"><input type="checkbox" form="moveform" name="ids[]" value="<?= (int)$it['id'] ?>"></label>
     <button type="button" class="homestar<?= $it['featured'] ? ' on' : '' ?>" data-id="<?= (int)$it['id'] ?>" aria-pressed="<?= $it['featured'] ? 'true' : 'false' ?>"
       title="On Home: tap to switch on or off"><?= $it['featured'] ? '★' : '☆' ?></button>
+    <?php if (!empty($bgOf[(int)$it['id']])): ?><span class="bgmark">Background: <?= e(implode(', ', $bgOf[(int)$it['id']])) ?></span><?php endif; ?>
     <a href="<?= e(admin_url('edit.php?id=' . $it['id'])) ?>"><img src="<?= e(img_large($it)) ?>" alt="" loading="lazy"></a>
     <input class="tin" type="text" value="<?= e($it['title']) ?>" placeholder="Untitled" data-id="<?= (int)$it['id'] ?>" aria-label="Title">
     <span class="s"><?= e($it['section_title']) ?><?= $it['tags'] ? ' · ' . e($it['tags']) : '' ?></span>
     <div class="acts">
       <a href="<?= e(admin_url('edit.php?id=' . $it['id'])) ?>">Edit</a>
+      <?php $own = $allSecs[(int)$it['section_id']] ?? null; $par = $own && (int)$own['parent_id'] ? ($allSecs[(int)$own['parent_id']] ?? null) : null; ?>
+      <?php if ($own): ?><details class="bgmenu"><summary>Background…</summary>
+        <form method="post"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$it['id'] ?>"><input type="hidden" name="action" value="bgitem">
+          <input type="hidden" name="section" value="<?= $sid ?>"><input type="hidden" name="p" value="<?= $page ?>"><input type="hidden" name="fav" value="<?= $fav ? 1 : '' ?>">
+          <?php foreach (array_filter([$own, $par]) as $bs): ?><button class="link" name="sec" value="<?= (int)$bs['id'] ?>">Use as background of <?= e($bs['title']) ?></button><?php endforeach; ?>
+        </form></details><?php endif; ?>
       <form method="post" onsubmit="return confirm('Delete this artwork permanently?')"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$it['id'] ?>"><input type="hidden" name="action" value="delete">
         <input type="hidden" name="section" value="<?= $sid ?>"><input type="hidden" name="p" value="<?= $page ?>"><button class="link danger">Delete</button></form>
     </div>

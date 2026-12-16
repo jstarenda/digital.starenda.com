@@ -159,38 +159,47 @@ details { margin: 4px 0 8px; } details summary { cursor: pointer; color: var(--d
 .toolbar .filters { display: flex; gap: 10px; flex-wrap: wrap; }
 .toolbar .filters select { width: auto; }
 
-/* Sections page: one compact row per section; click to open its form */
-details.sec { margin: 0 0 6px; background: var(--panel); border: 1px solid var(--line); }
-details.sec.sub { background: transparent; }
-details.sec > summary { display: flex; align-items: center; gap: 14px; padding: 10px 14px; list-style: none; text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--ink); }
-details.sec > summary::-webkit-details-marker { display: none; }
-details.sec > summary .nm { font-size: 16px; color: #fff; }
-details.sec.sub > summary .nm { font-size: 14px; }
-details.sec > summary .muted { flex: 1; }
-details.sec > summary .ed { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
-details.sec[open] > summary .ed { visibility: hidden; }
-details.sec > summary:hover .ed { color: #fff; }
-.bgthumb { flex: 0 0 auto; width: 64px; height: 36px; background: #222 center / cover no-repeat; border: 1px solid #333; }
-details.sec.sub .bgthumb { width: 48px; height: 27px; }
-.secform { padding: 4px 14px 16px; border-top: 1px solid var(--line); }
-.secform > label, .secform .field { margin-top: 14px; }
-.field .lbl { display: block; color: #bbb; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 8px; }
-.bgpick { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
-.bgpick .opt { flex: 0 0 auto; position: relative; margin: 0; width: 120px; height: 72px; cursor: pointer; border: 2px solid transparent; background: #222; }
-.bgpick .opt input { position: absolute; opacity: 0; pointer-events: none; }
-.bgpick .opt img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .75; }
-.bgpick .opt:hover img { opacity: 1; }
-.bgpick .opt:has(input:checked) { border-color: #fff; }
-.bgpick .opt:has(input:checked) img { opacity: 1; }
-.bgpick .opt.none { display: flex; align-items: center; justify-content: center; text-align: center; padding: 6px; text-transform: none; letter-spacing: 0; font-size: 13px; color: #ccc; border-color: #333; }
-.bgpick .opt.none:has(input:checked) { border-color: #fff; color: #fff; }
-.bgpick .opt i { position: absolute; left: 4px; bottom: 3px; font-style: normal; font-size: 11px; background: rgba(0,0,0,.6); padding: 0 4px; }
-.upl { margin-top: 10px; text-transform: none; letter-spacing: 0; font-size: 13px; }
-.upl input { display: block; margin-top: 6px; color: var(--dim); }
-details.more { margin-top: 10px; }
-details.more > .row { margin-top: 10px; }
-.acts2 { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
+/* Sections page: one row per section (background, name, Edit); the background picker is a dialog */
+.srow { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 12px 14px; margin: 0 0 6px; background: var(--panel); border: 1px solid var(--line); }
+.srow.sub { background: transparent; padding: 8px 14px; }
+.srow .sinfo { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.srow .nm { font-size: 18px; color: #fff; }
+.srow.sub .nm { font-size: 15px; }
+.srow .muted a { color: var(--dim); }
+.srow .muted a:hover { color: #fff; }
+.btn.small { padding: 6px 14px; }
+.bgbtn { position: relative; flex: 0 0 auto; width: 160px; height: 90px; padding: 0; border: 1px solid #333; background: #1a1a1a; cursor: pointer; overflow: hidden; color: var(--dim); font: inherit; font-size: 12px; line-height: 1.35; }
+.srow.sub .bgbtn { width: 120px; height: 68px; }
+.bgbtn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bgbtn span { display: flex; align-items: center; justify-content: center; height: 100%; text-align: center; padding: 4px; border: 1px dashed #3a3a3a; }
+.bgbtn em { position: absolute; left: 0; right: 0; bottom: 0; font-style: normal; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #fff; background: rgba(0,0,0,.65); padding: 3px 0; opacity: 0; transition: opacity .15s; }
+.bgbtn:hover em, .bgbtn:focus-visible em { opacity: 1; }
+.bgbtn:hover { border-color: #888; }
+.secform { display: none; flex: 1 0 100%; padding-top: 14px; border-top: 1px solid var(--line); }
+.srow.editing .secform { display: block; }
+.acts2 { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 4px; }
+.acts2 .muted { margin-left: auto; }
+.bgdlg { width: min(1000px, 94vw); max-height: 88vh; background: var(--panel); color: var(--ink); border: 1px solid var(--line); padding: 18px 20px; }
+.bgdlg::backdrop { background: rgba(0,0,0,.8); }
+.dlghead { display: flex; justify-content: space-between; align-items: center; }
+.dlghead h2 { margin: 0; }
+.bgdlg h3 { font-weight: 400; font-size: 13px; color: #bbb; text-transform: uppercase; letter-spacing: .08em; margin: 16px 0 8px; }
+.bgpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.bgpick .opt { position: relative; padding: 0; height: 100px; border: 2px solid transparent; background: #222; cursor: pointer; }
+.bgpick .opt img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bgpick .opt:hover { border-color: #aaa; }
+.bgpick .opt.on { border-color: #fff; }
+.bgpick .opt i { position: absolute; left: 4px; bottom: 4px; font-style: normal; font-size: 11px; color: #fff; background: rgba(0,0,0,.7); padding: 1px 6px; }
+.dlgfoot { display: flex; align-items: center; gap: 16px; margin-top: 18px; }
+label.upl { margin: 0; text-transform: uppercase; }
+label.upl input { display: none; }
 .inline-add { display: flex; gap: 8px; margin: 6px 0 0; max-width: 520px; }
 .inline-add input { margin: 0; padding: 6px 10px; }
 .inline-add .btn { white-space: nowrap; padding: 6px 14px; }
 .top-add { margin-top: 30px; }
+.card .bgmark { position: absolute; left: 8px; top: 136px; z-index: 2; background: rgba(0,0,0,.7); color: #fff; font-size: 11px; padding: 3px 7px; }
+.acts details.bgmenu { margin: 0; position: relative; }
+.acts details.bgmenu summary { text-transform: none; letter-spacing: 0; font-size: 13px; padding: 4px 6px; list-style: none; }
+.acts details.bgmenu summary::-webkit-details-marker { display: none; }
+.acts details.bgmenu form { position: absolute; z-index: 5; bottom: 100%; left: 0; background: #000; border: 1px solid #444; padding: 6px; display: flex; flex-direction: column; min-width: 210px; }
+.acts details.bgmenu form button { text-align: left; }

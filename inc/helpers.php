@@ -176,6 +176,14 @@ function items_in_section(int $id): array
     return db()->query('SELECT * FROM items WHERE section_id IN (' . ($ids !== '' ? $ids : '0') . ') ORDER BY sort, id DESC')->fetchAll();
 }
 
+// Only the pictures filed directly in this section (not its subsections')
+function items_of(int $id): array
+{
+    $st = db()->prepare('SELECT * FROM items WHERE section_id = ? ORDER BY sort, id DESC');
+    $st->execute([$id]);
+    return $st->fetchAll();
+}
+
 // Title to show visitors: empty when it is just a camera file name (IMG_5768, DSC01234, PXL_2024..., 20231216_052851)
 function shown_title(array $item): string
 {

@@ -288,6 +288,22 @@ function save_background(array $f, int $section_id): array
     return $ok ? ['ok' => true, 'error' => '', 'file' => $rel] : $fail('Could not save the picture (is /uploads writable?)');
 }
 
+// Set a section's background. $bg: 'item:<id>' = that picture, '' = none; an $upload (from $_FILES) wins over $bg.
+function set_section_background(array $sec, string $bg, ?array $upload = null): array
+{
+    $id = (int)$sec['id'];
+    if ($upload) {
+        $r = save_background($upload, $id);
+        if (!$r['ok']) { return $r; }
+        delete_background_file((string)$sec['bg_file']);
+        db()->prepare('UPDATE sections SET bg_file = ?, bg_item = 0 WHERE id = ?')->execute([$r['file'], $id]);
+    } elseif ($bg === '' || (preg_match('/^item:(\d+)$/', $bg, $m) && get_item((int)$m[1]))) {
+        delete_background_file((string)$sec['bg_file']);
+        db()->prepare("UPDATE sections SET bg_file = '', bg_item = ? WHERE id = ?")->execute([$bg === '' ? 0 : (int)$m[1], $id]);
+    }
+    return ['ok' => true, 'error' => ''];
+}
+
 function delete_background_file(string $rel): void
 {
     if ($rel !== '' && strpos($rel, 'backgrounds/') === 0 && strpos($rel, '..') === false) { @unlink(UPLOAD_DIR . '/' . $rel); }
