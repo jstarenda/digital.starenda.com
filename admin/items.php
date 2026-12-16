@@ -46,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect(admin_url('items.php?' . http_build_query(array_filter(['section' => $_POST['section'] ?? '', 'fav' => $_POST['fav'] ?? '', 'p' => $_POST['p'] ?? '']))));
 }
 
-$sid  = (int)($_GET['section'] ?? 0);
+$sid  = (int)($_GET['sub'] ?? 0) ?: (int)($_GET['section'] ?? 0);   // subsection filter wins over its section
 $page = max(1, (int)($_GET['p'] ?? 1));
 $per  = 48;
 $fav  = !empty($_GET['fav']);                                          // Home view: only pieces featured on Home
@@ -64,12 +64,21 @@ $choices = section_choices();
 admin_head('Artwork', 'items');
 ?>
 <div class="toolbar">
-  <form method="get">
+  <form method="get" class="filters">
     <?php if ($fav): ?><input type="hidden" name="fav" value="1"><?php endif; ?>
-    <select name="section" onchange="this.form.submit()">
+    <?php $tree = array_column(section_tree(), null, 'id'); $mainId = $sid; $subId = 0;              // two filters: section, then its subsection
+      foreach ($tree as $m) foreach ($m['subs'] as $sb) if ((int)$sb['id'] === $sid) { $mainId = (int)$m['id']; $subId = $sid; }
+      $mainSubs = $tree[$mainId]['subs'] ?? []; ?>
+    <select name="section" onchange="if (this.form.sub) this.form.sub.disabled = true; this.form.submit()" aria-label="Section">
       <option value="0">All sections (<?= (int)db()->query('SELECT COUNT(*) FROM items')->fetchColumn() ?>)</option>
-      <?php foreach ($choices as $cid => $label): ?><option value="<?= $cid ?>" <?= $sid === $cid ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?>
+      <?php foreach ($tree as $m): ?><option value="<?= (int)$m['id'] ?>" <?= $mainId === (int)$m['id'] ? 'selected' : '' ?>><?= e($m['title']) ?> (<?= (int)$m['total'] ?>)</option><?php endforeach; ?>
     </select>
+    <?php if ($mainSubs): ?>
+    <select name="sub" onchange="this.form.submit()" aria-label="Subsection">
+      <option value="0">All of <?= e($tree[$mainId]['title']) ?></option>
+      <?php foreach ($mainSubs as $sb): ?><option value="<?= (int)$sb['id'] ?>" <?= $subId === (int)$sb['id'] ? 'selected' : '' ?>><?= e($sb['title']) ?> (<?= (int)$sb['n'] ?>)</option><?php endforeach; ?>
+    </select>
+    <?php endif; ?>
   </form>
   <a class="btn" href="<?= e(admin_url('upload.php' . ($sid ? '?section=' . $sid : ''))) ?>">Upload</a>
 </div>

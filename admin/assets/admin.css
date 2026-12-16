@@ -158,3 +158,5 @@ details { margin: 4px 0 8px; } details summary { cursor: pointer; color: var(--d
 .homebtn .n { opacity: .7; margin-left: 4px; }
 .btn.ghost.homebtn.on { background: #e3c477; border-color: #e3c477; color: #111; }
 .movebar label.check, .movebar .homebtn { white-space: nowrap; }
+.toolbar .filters { display: flex; gap: 10px; flex-wrap: wrap; }
+.toolbar .filters select { width: auto; }
