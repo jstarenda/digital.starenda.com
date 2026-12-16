@@ -181,6 +181,28 @@ h1 { font-weight: 300; font-size: 24px; letter-spacing: .02em; margin: 14px 0 6p
 .lb .lbclose:hover { background: #151515; }
 .lb svg { width: 22px; height: 22px; fill: none; stroke: #ddd; stroke-width: 2; stroke-linecap: round; display: block; margin: auto; }
 .lb .arrow { position: absolute; }
+/* slideshow controls in the lightbox bar */
+.lb .lbprog { position: absolute; left: 0; right: 0; top: -1px; height: 2px; pointer-events: none; }
+.lb .lbprog i { display: block; height: 100%; width: 0; background: rgba(255, 255, 255, .55); }
+.lb .lbplay { width: var(--bar); border-left: 1px solid #222; }
+.lb .lbfs { width: var(--bar); border-left: 1px solid #222; }
+.lb .lbfs:hover { background: #151515; }
+.lb .lbfs .ico-fsx, .lb.fs .lbfs .ico-fs { display: none; }
+.lb.fs .lbfs .ico-fsx { display: block; }
+.lb.fs { background: #000; }
+.lb .lbplay:hover, .lb .lbspeed:hover { background: #151515; }
+.lb .lbplay .ico-play { fill: #ddd; stroke: none; width: 18px; height: 18px; }
+.lb .lbplay .ico-pause, .lb.playing .lbplay .ico-play { display: none; }
+.lb.playing .lbplay .ico-pause { display: block; }
+.lb .lbspeed { display: flex; border-left: 1px solid #222; }
+.lb .lbspeed select { appearance: none; -webkit-appearance: none; background: none; border: 0; color: var(--dim); font: inherit; font-size: 13px; padding: 0 12px; cursor: pointer; text-align: center; font-variant-numeric: tabular-nums; }
+.lb .lbspeed select:hover, .lb .lbspeed select:focus { color: #fff; outline: none; }
+.lb .lbspeed option { background: #111; color: #ddd; }
+.showbar { margin: 0 0 14px; }
+.playall { display: inline-flex; align-items: center; gap: 8px; padding: 7px 16px 7px 12px; border-radius: 999px; font: inherit; font-size: 13px; color: #ddd; cursor: pointer;
+  background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .16); transition: border-color .2s, background .2s; }
+.playall:hover { border-color: rgba(255, 255, 255, .4); background: rgba(255, 255, 255, .1); }
+.playall svg { width: 14px; height: 14px; fill: currentColor; }
 
 @media (max-width: 640px) {
   .chips .navs { align-items: flex-start; margin-left: 0; width: 100%; }

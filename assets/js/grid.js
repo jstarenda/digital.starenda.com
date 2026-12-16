@@ -124,12 +124,77 @@
     '<div class="lbstage"><img alt=""></div>' +
     '<button class="arrow lbprev" aria-label="Previous" style="left:10px"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button>' +
     '<button class="arrow lbnext" aria-label="Next" style="right:10px"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button>' +
-    '<div class="lbbar"><div class="lbtitle"></div><div class="lbcount"></div>' +
+    '<div class="lbbar"><div class="lbprog"><i></i></div><div class="lbtitle"></div><div class="lbcount"></div>' +
+    '<button class="lbplay" aria-label="Play slideshow" title="Play slideshow (space)"><svg class="ico-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg><svg class="ico-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button>' +
+    '<label class="lbspeed" title="Seconds per picture"><select aria-label="Slideshow speed, seconds per picture"></select></label>' +
+    '<button class="lbfs" aria-label="Full screen" title="Full screen (F)"><svg class="ico-fs" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><svg class="ico-fsx" viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>' +
     '<button class="lbclose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
   document.body.appendChild(lb);
   var stage = lb.querySelector('.lbstage');
   var img = lb.querySelector('img'), title = lb.querySelector('.lbtitle'), count = lb.querySelector('.lbcount');
   var list = [], idx = 0;
+
+  /* slideshow: play/pause + speed (seconds per picture). Default speed comes from
+     Admin > Settings (data-interval on the grid); a visitor's own choice is remembered. */
+  var grid = document.getElementById('grid');
+  var playBtn = lb.querySelector('.lbplay'), speedSel = lb.querySelector('.lbspeed select'), prog = lb.querySelector('.lbprog i');
+  var def = Math.min(60, Math.max(2, parseInt(grid && grid.dataset.interval, 10) || 5));
+  var speed = def, playing = false, timer = null, token = 0;
+  try { var saved = parseInt(localStorage.getItem('lbSpeed'), 10); if (saved >= 1 && saved <= 60) speed = saved; } catch (e) {}
+  var steps = [2, 3, 5, 8, 12, 20, 30];
+  if (steps.indexOf(def) < 0) steps.push(def);
+  if (steps.indexOf(speed) < 0) steps.push(speed);
+  steps.sort(function (a, b) { return a - b; }).forEach(function (n) {
+    var o = document.createElement('option'); o.value = n; o.textContent = n + ' s'; speedSel.appendChild(o);
+  });
+  speedSel.value = speed;
+  speedSel.addEventListener('change', function () {
+    speed = parseInt(speedSel.value, 10) || def;
+    try { localStorage.setItem('lbSpeed', speed); } catch (e) {}
+    schedule();
+    speedSel.blur();
+  });
+
+  function schedule() {
+    clearTimeout(timer);
+    var my = ++token;
+    prog.style.transition = 'none'; prog.style.width = '0';
+    lb.classList.toggle('playing', playing);
+    playBtn.setAttribute('aria-label', playing ? 'Pause slideshow' : 'Play slideshow');
+    playBtn.title = (playing ? 'Pause' : 'Play') + ' slideshow (space)';
+    if (!playing || list.length < 2) return;
+    var go = function () {                       // count from when the picture is actually on screen
+      if (my !== token) return;
+      void prog.offsetWidth;
+      prog.style.transition = 'width ' + speed + 's linear'; prog.style.width = '100%';
+      timer = setTimeout(function () { if (my === token) move(1); }, speed * 1000);
+    };
+    if (img.complete && img.naturalWidth) go(); else img.addEventListener('load', go, { once: true });
+  }
+  function setPlaying(p) { playing = p; schedule(); }
+
+  /* full screen (where the browser allows it; on iPhone the lightbox already fills the screen) */
+  var fsBtn = lb.querySelector('.lbfs');
+  var canFs = !!(lb.requestFullscreen || lb.webkitRequestFullscreen);
+  if (!canFs) fsBtn.style.display = 'none';
+  function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement; }
+  function enterFs() {
+    if (!canFs || fsEl()) return;
+    try { var r = (lb.requestFullscreen || lb.webkitRequestFullscreen).call(lb); if (r && r.catch) r.catch(function () {}); } catch (e) {}
+  }
+  function exitFs() {
+    if (!fsEl()) return;
+    try { var r = (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (r && r.catch) r.catch(function () {}); } catch (e) {}
+  }
+  function fsChanged() {
+    var on = fsEl() === lb;
+    lb.classList.toggle('fs', on);
+    fsBtn.setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen');
+    fsBtn.title = (on ? 'Exit full screen' : 'Full screen') + ' (F)';
+  }
+  document.addEventListener('fullscreenchange', fsChanged);
+  document.addEventListener('webkitfullscreenchange', fsChanged);
+  fsBtn.addEventListener('click', function () { if (fsEl()) exitFs(); else enterFs(); });
 
   function visible() { return tiles.filter(function (t) { return !t.classList.contains('hide'); }); }
   function render() {
@@ -141,17 +206,22 @@
     if (t.dataset.caption) { var s = document.createElement('small'); s.textContent = t.dataset.caption; title.appendChild(s); }
     count.textContent = (idx + 1) + ' / ' + list.length;
     var n = new Image(); n.src = list[(idx + 1) % list.length].href;      // preload next
+    schedule();
   }
-  function open(t) {
-    list = visible(); idx = Math.max(0, list.indexOf(t));
+  function open(t, play) {
+    list = visible(); if (!list.length) return;
+    idx = Math.max(0, list.indexOf(t)); playing = !!play;
     lb.classList.add('open'); document.body.style.overflow = 'hidden';
     render();
   }
-  function close() { lb.classList.remove('open'); document.body.style.overflow = ''; img.removeAttribute('src'); }
+  function close() { playing = false; schedule(); exitFs(); lb.classList.remove('open'); document.body.style.overflow = ''; img.removeAttribute('src'); }
   function move(d) { idx = (idx + d + list.length) % list.length; render(); }
 
   tiles.forEach(function (t) { t.addEventListener('click', function (e) { e.preventDefault(); open(t); }); });
   lb.querySelector('.lbclose').addEventListener('click', close);
+  playBtn.addEventListener('click', function () { setPlaying(!playing); });
+  var startBtn = document.getElementById('playall');
+  if (startBtn) startBtn.addEventListener('click', function () { var v = visible(); if (v.length) { open(v[0], true); enterFs(); } });
   lb.querySelector('.lbprev').addEventListener('click', function () { move(-1); });
   lb.querySelector('.lbnext').addEventListener('click', function () { move(1); });
   img.addEventListener('click', function () { move(1); });
@@ -161,6 +231,8 @@
     if (e.key === 'Escape') close();
     else if (e.key === 'ArrowRight') move(1);
     else if (e.key === 'ArrowLeft') move(-1);
+    else if (e.key === 'f' || e.key === 'F') { if (fsEl()) exitFs(); else enterFs(); }
+    else if (e.key === ' ' && e.target.tagName !== 'SELECT') { e.preventDefault(); setPlaying(!playing); }
   });
   var x0 = null;
   lb.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
