@@ -26,10 +26,10 @@ page_head($sec['title'] . ' — ' . setting('site_name'), 'page', $sec['slug'], 
       <a class="tile" href="<?= e(img_large($it)) ?>"
          style="--w:<?= (int)$it['width'] ?>;--ar:<?= $ar = ($it['width'] && $it['height']) ? round($it['width'] / $it['height'], 5) : 1.5 ?>" data-ar="<?= $ar ?>" data-w="<?= (int)$it['width'] ?>"
          data-tags="<?= e(implode('|', parse_tags($it['tags']))) ?>"
-         data-title="<?= e($it['title']) ?>" data-caption="<?= e($it['caption']) ?>">
-        <img src="<?= e(img_large($it)) ?>" alt="<?= e($it['title']) ?>" loading="lazy"
+         data-title="<?= e(shown_title($it)) ?>" data-caption="<?= e($it['caption']) ?>">
+        <img src="<?= e(img_large($it)) ?>" alt="<?= e(shown_title($it)) ?>" loading="lazy"
              <?php if ($it['width'] && $it['height']): ?>width="<?= (int)$it['width'] ?>" height="<?= (int)$it['height'] ?>"<?php endif; ?>>
-        <?php if ($it['title'] !== ''): ?><span class="cap"><?= e($it['title']) ?></span><?php endif; ?>
+        <?php if (shown_title($it) !== ''): ?><span class="cap"><?= e(shown_title($it)) ?></span><?php endif; ?>
       </a>
     <?php endforeach; ?>
   </div>
