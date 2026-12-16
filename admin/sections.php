@@ -43,21 +43,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             sync_item_paths();                                                   // folders follow renames and moves between main sections
             $aspect = array_key_exists((string)($_POST['aspect'] ?? ''), crop_ratios()) ? (string)$_POST['aspect'] : '';
             db()->prepare('UPDATE sections SET aspect = ? WHERE id = ?')->execute([$aspect, $id]);
-            // background: an uploaded picture wins; else the picked artwork, or '' = automatic / same as the main section
-            $bg = (string)($_POST['bg'] ?? 'file');
-            $up = $_FILES['bg_upload'] ?? null;
-            if ($up && ($up['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
-                $r = save_background($up, $id);
-                if ($r['ok']) {
-                    delete_background_file((string)$cur['bg_file']);
-                    db()->prepare('UPDATE sections SET bg_file = ?, bg_item = 0 WHERE id = ?')->execute([$r['file'], $id]);
-                } else {
-                    flash('Background not saved: ' . $r['error'], 'err');
-                }
-            } elseif ($bg === '' || preg_match('/^item:(\d+)$/', $bg, $mm)) {
-                delete_background_file((string)$cur['bg_file']);
-                db()->prepare('UPDATE sections SET bg_file = \'\', bg_item = ? WHERE id = ?')->execute([$bg === '' ? 0 : (int)$mm[1], $id]);
-            }
             $done = 0; $bad = 0;
             if (!empty($_POST['crop_existing']) && ($rv = ratio_value($aspect)) > 0) {
                 // only pieces nobody has cropped yet; the whole picture is kept, so each can still be adjusted in Artwork > Edit
@@ -71,6 +56,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('Saved.' . ($done ? ' Cropped ' . $done . ' piece' . ($done > 1 ? 's' : '') . ' to ' . $aspect . '.' : ''));
             if ($bad) { flash($bad . ' piece(s) could not be cropped (is /uploads writable?).', 'err'); }
         }
+    } elseif ($act === 'setbg' && ($cur = section_by_id($id))) {
+        // one click in the background picker: a picture, an uploaded file, or '' = none
+        $up = $_FILES['bg_upload'] ?? null;
+        $r = set_section_background($cur, (string)($_POST['bg'] ?? 'keep'), $up && ($up['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE ? $up : null);
+        flash($r['ok'] ? 'Background of “' . $cur['title'] . '” updated.' : 'Background not saved: ' . $r['error'], $r['ok'] ? 'ok' : 'err');
     } elseif ($act === 'delete' && ($s = section_by_id($id))) {
         $n = (int)db()->query('SELECT COUNT(*) FROM items WHERE section_id = ' . $id)->fetchColumn();
         $k = (int)db()->query('SELECT COUNT(*) FROM sections WHERE parent_id = ' . $id)->fetchColumn();
@@ -93,84 +83,93 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $tree = section_tree();
 $mains = array_map(fn($m) => ['id' => (int)$m['id'], 'title' => $m['title']], $tree);
 
-// $pics = the pictures offered as backgrounds: a subsection's own, or for a main section everything in it and its subsections; $main = the main section a subsection belongs to
-function section_form(array $s, array $mains, array $pics, ?array $main): void
+// One section: its background (click to change), name, picture count, and an Edit panel for everything else.
+// $groups = the pictures it can use as background, as [label => pictures]; $main = the main section a subsection belongs to
+function section_row(array $s, array $mains, array $groups, ?array $main): void
 {
     $isSub = $main !== null;
-    $own = section_background(['parent_id' => 0] + $s);          // this section's own choice only
-    $shown = $own ?? ($isSub ? section_background(['parent_id' => 0] + $main) : null);
-    $note = $own ? 'own background' : ($shown ? 'background from ' . $main['title'] : ($isSub ? 'automatic background' : 'automatic background (a random wide piece)'));
+    $own = section_background(['parent_id' => 0] + $s);              // this section's own choice, never its main section's
     $n = $isSub || empty($s['subs']) ? (int)$s['n'] : (int)$s['total'];
-    $cur = $s['bg_file'] !== '' && $own ? 'file' : (!empty($s['bg_item']) && $own ? 'item:' . (int)$s['bg_item'] : '');
+    $id = (int)$s['id'];
     ?>
-<details class="sec <?= $isSub ? 'sub' : 'lvl1' ?>">
-  <summary>
-    <span class="bgthumb"<?= $shown ? ' style="background-image:url(\'' . e($shown) . '\')"' : '' ?>></span>
+<div class="srow <?= $isSub ? 'sub' : 'lvl1' ?>">
+  <button type="button" class="bgbtn" onclick="document.getElementById('bg<?= $id ?>').showModal()" title="Choose the background of this page">
+    <?php if ($own): ?><img src="<?= e($own) ?>" alt="" loading="lazy"><?php else: ?><span><?= $isSub ? 'Same as<br>' . e($main['title']) : 'No background<br>chosen' ?></span><?php endif; ?>
+    <em>Change</em>
+  </button>
+  <div class="sinfo">
     <span class="nm"><?= e($s['title']) ?></span>
-    <span class="muted"><?= $n ?> picture<?= $n === 1 ? '' : 's' ?> · <?= e($note) ?></span>
-    <span class="ed">Edit</span>
-  </summary>
-  <form method="post" enctype="multipart/form-data" class="secform">
-    <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$s['id'] ?>">
-    <label>Name <input type="text" name="title" value="<?= e($s['title']) ?>" required></label>
+    <span class="muted"><?= $n ?> picture<?= $n === 1 ? '' : 's' ?> · <a href="<?= e(url('work/' . $s['slug'])) ?>" target="_blank" rel="noopener">view page ↗</a></span>
+  </div>
+  <button type="button" class="btn ghost small" onclick="this.closest('.srow').classList.toggle('editing')">Edit</button>
 
-    <div class="field">
-      <span class="lbl">Background <small>(the photo behind the top of the page)</small></span>
-      <div class="bgpick">
-        <label class="opt none"><input type="radio" name="bg" value="" <?= $cur === '' ? 'checked' : '' ?>><span><?= $isSub ? 'Same as ' . e($main['title']) : 'Automatic' ?></span></label>
-        <?php if ($cur === 'file'): ?>
-          <label class="opt"><input type="radio" name="bg" value="file" checked><img src="<?= e($own) ?>" alt="" loading="lazy"><i>uploaded</i></label>
-        <?php endif; ?>
-        <?php foreach ($pics as $p): ?>
-          <label class="opt"><input type="radio" name="bg" value="item:<?= (int)$p['id'] ?>" <?= $cur === 'item:' . (int)$p['id'] ? 'checked' : '' ?>><img src="<?= e(img_large($p)) ?>" alt="" loading="lazy"></label>
-        <?php endforeach; ?>
-      </div>
-      <label class="upl">Or upload a picture <input type="file" name="bg_upload" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+  <form method="post" class="secform">
+    <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>">
+    <div class="row">
+      <label>Name <input type="text" name="title" value="<?= e($s['title']) ?>" required></label>
+      <label>Description <small>(optional, shown above the pictures)</small><input type="text" name="description" value="<?= e($s['description']) ?>"></label>
     </div>
-
-    <label>Description <small>(optional, shown above the pictures)</small><textarea name="description" rows="2"><?= e($s['description']) ?></textarea></label>
-
-    <details class="more"><summary>More options</summary>
-      <div class="row">
-        <label>Belongs to
-          <?php if (!$isSub && !empty($s['subs'])): ?>
-            <input type="text" value="Main section (has subsections)" disabled><input type="hidden" name="parent_id" value="0">
-          <?php else: ?>
-            <select name="parent_id">
-              <option value="0" <?= !$isSub ? 'selected' : '' ?>>— Main section —</option>
-              <?php foreach ($mains as $m): if ((int)$m['id'] === (int)$s['id']) continue; ?>
-                <option value="<?= $m['id'] ?>" <?= (int)$s['parent_id'] === $m['id'] ? 'selected' : '' ?>>Subsection of <?= e($m['title']) ?></option>
-              <?php endforeach; ?>
-            </select>
-          <?php endif; ?>
-        </label>
-        <label class="narrow">Order <input type="number" name="sort" value="<?= (int)$s['sort'] ?>"></label>
-        <label class="narrow">Crop new uploads to
-          <select name="aspect"><?php foreach (crop_ratios() as $rv => $rl): ?><option value="<?= e($rv) ?>" <?= (string)$s['aspect'] === (string)$rv ? 'selected' : '' ?>><?= e($rl) ?></option><?php endforeach; ?></select>
-        </label>
-      </div>
-      <label class="check"><input type="checkbox" name="crop_existing" value="1"> Also crop the pieces already here that aren't cropped yet</label>
-      <p class="muted">Web address: <code>/work/<?= e($s['slug']) ?></code> (follows the name)</p>
-    </details>
-
+    <div class="row">
+      <label>Belongs to
+        <?php if (!$isSub && !empty($s['subs'])): ?>
+          <input type="text" value="Main section (has subsections)" disabled><input type="hidden" name="parent_id" value="0">
+        <?php else: ?>
+          <select name="parent_id">
+            <option value="0" <?= !$isSub ? 'selected' : '' ?>>— Main section —</option>
+            <?php foreach ($mains as $m): if ((int)$m['id'] === $id) continue; ?>
+              <option value="<?= $m['id'] ?>" <?= (int)$s['parent_id'] === $m['id'] ? 'selected' : '' ?>>Subsection of <?= e($m['title']) ?></option>
+            <?php endforeach; ?>
+          </select>
+        <?php endif; ?>
+      </label>
+      <label class="narrow">Order <input type="number" name="sort" value="<?= (int)$s['sort'] ?>"></label>
+      <label class="narrow">Crop new uploads to
+        <select name="aspect"><?php foreach (crop_ratios() as $rv => $rl): ?><option value="<?= e($rv) ?>" <?= (string)$s['aspect'] === (string)$rv ? 'selected' : '' ?>><?= e($rl) ?></option><?php endforeach; ?></select>
+      </label>
+    </div>
+    <label class="check"><input type="checkbox" name="crop_existing" value="1"> Also crop the pictures already here that aren't cropped yet</label>
     <div class="acts2">
       <button class="btn" name="action" value="save">Save</button>
       <button class="link danger" name="action" value="delete" onclick="return confirm('Delete this section?')">Delete section</button>
+      <span class="muted">Web address: <code>/work/<?= e($s['slug']) ?></code> (follows the name)</span>
     </div>
   </form>
-</details>
+
+  <dialog id="bg<?= $id ?>" class="bgdlg">
+    <form method="post" enctype="multipart/form-data">
+      <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="action" value="setbg">
+      <div class="dlghead"><h2>Background of the <?= e($s['title']) ?> page</h2><button type="button" class="link" onclick="this.closest('dialog').close()">Close ✕</button></div>
+      <p class="muted">Click a picture to use it. <?= $isSub ? 'Without one, this page uses the ' . e($main['title']) . ' background.' : 'Without one, the page shows a random wide picture.' ?></p>
+      <?php foreach ($groups as $label => $pics): ?>
+        <?php if (count($groups) > 1): ?><h3><?= e($label) ?></h3><?php endif; ?>
+        <div class="bgpick">
+          <?php foreach ($pics as $p): $on = $own && (int)$s['bg_item'] === (int)$p['id'] && $s['bg_file'] === ''; ?>
+            <button class="opt<?= $on ? ' on' : '' ?>" name="bg" value="item:<?= (int)$p['id'] ?>"><img src="<?= e(img_large($p)) ?>" alt="" loading="lazy"><?= $on ? '<i>current</i>' : '' ?></button>
+          <?php endforeach; ?>
+          <?php if (!$pics): ?><p class="muted">No pictures here yet.</p><?php endif; ?>
+        </div>
+      <?php endforeach; ?>
+      <div class="dlgfoot">
+        <label class="btn ghost upl">Upload a different picture<input type="file" name="bg_upload" accept="image/jpeg,image/png,image/webp,image/gif" onchange="this.form.submit()"></label>
+        <?php if ($own): ?><button class="link" name="bg" value=""><?= $isSub ? 'Remove (use ' . e($main['title']) . '’s)' : 'Remove background' ?></button><?php endif; ?>
+      </div>
+    </form>
+  </dialog>
+</div>
 <?php }
 
 admin_head('Sections', 'sections');
 ?>
-<p class="muted">Main sections run along the top of the site; subsections sit under them. Click a section to rename it or choose its background. A subsection uses its main section's background unless you give it its own.</p>
+<p class="muted">Every section is a page on the site. Click a section's picture to choose the background of its page. Click Edit to rename it or change its settings.</p>
 
 <?php foreach ($tree as $m):
-    $pics = array_slice(items_in_section((int)$m['id']), 0, 120); ?>
+    $mgroups = [];
+    if ($own = items_of((int)$m['id'])) { $mgroups[$m['title']] = $own; }
+    foreach ($m['subs'] as $s) { if ($p = items_of((int)$s['id'])) { $mgroups[$s['title']] = $p; } } ?>
 <div class="group">
-  <?php section_form($m, $mains, $pics, null); ?>
+  <?php section_row($m, $mains, $mgroups, null); ?>
   <div class="subs">
-    <?php foreach ($m['subs'] as $s): section_form($s + ['subs' => []], $mains, array_slice(items_in_section((int)$s['id']), 0, 120), $m); endforeach; ?>
+    <?php foreach ($m['subs'] as $s): section_row($s + ['subs' => []], $mains, [$s['title'] => items_of((int)$s['id'])], $m); endforeach; ?>
     <form method="post" class="inline-add">
       <?= csrf_field() ?><input type="hidden" name="action" value="add"><input type="hidden" name="parent_id" value="<?= (int)$m['id'] ?>">
       <input type="text" name="title" placeholder="New subsection of <?= e($m['title']) ?>" required>
