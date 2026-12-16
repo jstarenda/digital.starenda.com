@@ -1,7 +1,7 @@
 <?php
 // Shared page frame for the public site.
 
-function page_head(string $title, string $class = 'page', string $current = '', string $description = '', ?array $banner = null): void
+function page_head(string $title, string $class = 'page', string $current = '', string $description = '', $banner = null): void   // $banner: an artwork row or an image URL
 {
     $name = setting('site_name');
     ?><!doctype html>
@@ -22,7 +22,7 @@ function page_head(string $title, string $class = 'page', string $current = '', 
 </head>
 <body class="<?= e($class) ?><?= $banner ? ' has-banner' : '' ?>">
 <?php if ($banner): ?>
-<div class="banner" aria-hidden="true"><img src="<?= e(img_large($banner)) ?>" alt=""></div>
+<div class="banner" aria-hidden="true"><img src="<?= e(is_array($banner) ? img_large($banner) : $banner) ?>" alt=""></div>
 <?php endif; ?>
 <?php
     $cur  = $current !== '' ? section_by_slug($current) : null;
