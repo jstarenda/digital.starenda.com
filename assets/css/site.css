@@ -36,6 +36,8 @@ body.home .chip { pointer-events: auto; }
 }
 .chip .name { font-size: 18px; font-weight: 300; color: #eee; letter-spacing: .01em; }
 .chip .tagline { text-transform: lowercase; letter-spacing: .04em; }
+.chip.brand { cursor: pointer; }
+.chip.brand:hover .name, .chip.brand:hover .tagline { color: #fff; }
 .nav a { color: #aaa; font-weight: 300; text-transform: uppercase; letter-spacing: .08em; padding: 2px 0; border-bottom: 1px solid transparent; }
 .nav a:hover { color: #fff; }
 .nav a.on { color: #fff; border-bottom-color: #777; }

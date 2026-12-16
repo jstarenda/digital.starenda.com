@@ -32,10 +32,10 @@ function page_head(string $title, string $class = 'page', string $current = '', 
     foreach ($tree as $m) { if ((int)$m['id'] === $mainId) { $subs = array_filter($m['subs'], fn($x) => (int)$x['n'] > 0); $mainSlug = $m['slug']; } }
 ?>
 <header class="chips">
-  <div class="chip brand">
-    <a class="name" href="<?= e(url()) ?>"><?= e($name) ?></a>
+  <a class="chip brand" href="<?= e(url()) ?>">
+    <span class="name"><?= e($name) ?></span>
     <?php if (setting('tagline') !== ''): ?><span class="tagline"><?= e(setting('tagline')) ?></span><?php endif; ?>
-  </div>
+  </a>
   <div class="navs">
     <nav class="chip nav" aria-label="Main sections">
       <?php foreach ($tree as $m): ?>
