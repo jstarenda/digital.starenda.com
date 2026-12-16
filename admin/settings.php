@@ -27,7 +27,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         set_setting('contact_email', ($mail === '' || filter_var($mail, FILTER_VALIDATE_EMAIL)) ? $mail : '');
         set_setting('about', trim((string)$_POST['about']));
         set_setting('interval', (string)min(60, max(2, (int)$_POST['interval'])));
-        set_setting('autoplay', !empty($_POST['autoplay']) ? '1' : '0');
         flash('Settings saved.');
     }
     redirect(admin_url('settings.php'));
@@ -44,10 +43,9 @@ admin_head('Settings', 'settings');
   <label>Contact email <small>(adds a Contact link to the menu)</small> <input type="email" name="contact_email" value="<?= e(setting('contact_email')) ?>"></label>
   <label>About text <small>(adds an About page to the menu; leave empty for none)</small> <textarea name="about" rows="5"><?= e(setting('about')) ?></textarea></label>
 
-  <h2>Home slideshow</h2>
-  <p class="muted">Every piece is shown whole, at its own proportions: never cropped or stretched.</p>
-  <label class="narrow">Seconds per slide <input type="number" name="interval" min="2" max="60" value="<?= (int)setting('interval') ?>"></label>
-  <label class="check"><input type="checkbox" name="autoplay" value="1" <?= setting('autoplay') === '1' ? 'checked' : '' ?>> Start playing automatically</label>
+  <h2>Slideshow</h2>
+  <p class="muted">Visitors start it with the <b>Slideshow</b> button on a gallery page, or the ▶ button when a picture is open. This is the starting speed; visitors can change it next to the ▶ button.</p>
+  <label class="narrow">Seconds per picture <input type="number" name="interval" min="2" max="60" value="<?= (int)setting('interval') ?>"></label>
 
   <p><button class="btn" type="submit">Save settings</button></p>
 </form>

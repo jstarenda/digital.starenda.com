@@ -21,7 +21,10 @@ page_head($sec['title'] . ' — ' . setting('site_name'), 'page', $sec['slug'], 
   <?php if (!$items): ?>
     <p class="desc">Nothing in this section yet.</p>
   <?php else: ?>
-  <div class="grid" id="grid">
+  <?php if (count($items) > 1): ?>
+  <p class="showbar"><button type="button" class="playall" id="playall"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>Slideshow</button></p>
+  <?php endif; ?>
+  <div class="grid" id="grid" data-interval="<?= (int)setting('interval') ?>">
     <?php foreach ($items as $it): ?>
       <a class="tile" href="<?= e(img_large($it)) ?>"
          style="--w:<?= (int)$it['width'] ?>;--ar:<?= $ar = ($it['width'] && $it['height']) ? round($it['width'] / $it['height'], 5) : 1.5 ?>" data-ar="<?= $ar ?>" data-w="<?= (int)$it['width'] ?>"
