@@ -141,6 +141,44 @@ function crop_item(array $item, ?array $crop, string $ratio, float $angle = 0.0)
     return ['ok' => true, 'error' => ''];
 }
 
+// Read an uploaded picture into a GD image, turned upright. Returns ['src' => image or null, 'error' => string]
+function decode_image(string $tmp): array
+{
+    $info = @getimagesize($tmp);
+    $types = [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_GIF => 'gif'];
+    if (defined('IMAGETYPE_WEBP')) {
+        $types[IMAGETYPE_WEBP] = 'webp';
+    }
+    if (!$info || !isset($types[$info[2]])) {
+        return ['src' => null, 'error' => 'Not a supported image (use JPG, PNG, WebP or GIF; HEIC must be exported to JPG first)'];
+    }
+
+    @ini_set('memory_limit', '512M');
+    @set_time_limit(120);
+
+    switch ($info[2]) {
+        case IMAGETYPE_JPEG: $src = @imagecreatefromjpeg($tmp); break;
+        case IMAGETYPE_PNG:  $src = @imagecreatefrompng($tmp);  break;
+        case IMAGETYPE_GIF:  $src = @imagecreatefromgif($tmp);  break;
+        default:             $src = function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($tmp) : false;
+    }
+    if (!$src) {
+        return ['src' => null, 'error' => 'Could not read the image (too large for server memory, or corrupt)'];
+    }
+
+    // Respect camera orientation
+    if ($info[2] === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
+        $ex = @exif_read_data($tmp);
+        $o = (int)($ex['Orientation'] ?? 1);
+        $rot = [3 => 180, 6 => -90, 8 => 90][$o] ?? 0;
+        if ($rot) {
+            $r = imagerotate($src, $rot, 0);
+            if ($r) { $src = $r; }
+        }
+    }
+    return ['src' => $src, 'error' => ''];
+}
+
 /**
  * Process one uploaded file and add it to the gallery.
  * $meta: title, caption, tags, featured, crop ("x,y,w,h" fractions, "none" for the whole picture,
@@ -166,38 +204,11 @@ function process_upload(array $f, int $section_id, array $meta = []): array
         return $fail('Choose a section first');
     }
 
-    $info = @getimagesize($tmp);
-    $types = [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_GIF => 'gif'];
-    if (defined('IMAGETYPE_WEBP')) {
-        $types[IMAGETYPE_WEBP] = 'webp';
+    $img = decode_image($tmp);
+    if (!$img['src']) {
+        return $fail($img['error']);
     }
-    if (!$info || !isset($types[$info[2]])) {
-        return $fail('Not a supported image (use JPG, PNG, WebP or GIF; HEIC must be exported to JPG first)');
-    }
-
-    @ini_set('memory_limit', '512M');
-    @set_time_limit(120);
-
-    switch ($info[2]) {
-        case IMAGETYPE_JPEG: $src = @imagecreatefromjpeg($tmp); break;
-        case IMAGETYPE_PNG:  $src = @imagecreatefrompng($tmp);  break;
-        case IMAGETYPE_GIF:  $src = @imagecreatefromgif($tmp);  break;
-        default:             $src = function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($tmp) : false;
-    }
-    if (!$src) {
-        return $fail('Could not read the image (too large for server memory, or corrupt)');
-    }
-
-    // Respect camera orientation
-    if ($info[2] === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
-        $ex = @exif_read_data($tmp);
-        $o = (int)($ex['Orientation'] ?? 1);
-        $rot = [3 => 180, 6 => -90, 8 => 90][$o] ?? 0;
-        if ($rot) {
-            $r = imagerotate($src, $rot, 0);
-            if ($r) { $src = $r; }
-        }
-    }
+    $src = $img['src'];
 
     $sw = imagesx($src);
     $sh = imagesy($src);
@@ -250,4 +261,34 @@ function process_upload(array $f, int $section_id, array $meta = []): array
         return $fail('Could not save the image (is /uploads writable?)');
     }
     return ['ok' => true, 'error' => '', 'id' => (int)$item['id']];
+}
+
+/* ---------- section backgrounds: uploads/backgrounds/<section id>-<time>.jpg ---------- */
+
+const BACKGROUND_MAX = 2400;
+
+// Save an uploaded picture as a section's background. Returns ['ok' => bool, 'error' => string, 'file' => path under uploads/]
+function save_background(array $f, int $section_id): array
+{
+    $fail = fn(string $m) => ['ok' => false, 'error' => $m, 'file' => ''];
+    if (!function_exists('imagecreatetruecolor')) { return $fail('PHP GD extension is not installed on this server'); }
+    if (($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) { return $fail(upload_error_text((int)$f['error'])); }
+    if (!is_uploaded_file($f['tmp_name'])) { return $fail('Invalid upload'); }
+    $img = decode_image($f['tmp_name']);
+    if (!$img['src']) { return $fail($img['error']); }
+    ensure_upload_dirs();
+    $dir = UPLOAD_DIR . '/backgrounds';
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true)) { return $fail('Could not create the folder uploads/backgrounds (is /uploads writable?)'); }
+    $rel = 'backgrounds/' . $section_id . '-' . time() . '.jpg';
+    $out = resized_copy($img['src'], imagesx($img['src']), imagesy($img['src']), BACKGROUND_MAX);
+    imagedestroy($img['src']);
+    imageinterlace($out, true);
+    $ok = imagejpeg($out, UPLOAD_DIR . '/' . $rel, JPEG_QUALITY);
+    imagedestroy($out);
+    return $ok ? ['ok' => true, 'error' => '', 'file' => $rel] : $fail('Could not save the picture (is /uploads writable?)');
+}
+
+function delete_background_file(string $rel): void
+{
+    if ($rel !== '' && strpos($rel, 'backgrounds/') === 0 && strpos($rel, '..') === false) { @unlink(UPLOAD_DIR . '/' . $rel); }
 }

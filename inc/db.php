@@ -57,6 +57,10 @@ function migrate(PDO $pdo): void
     if (!in_array('aspect', $have, true)) {
         $pdo->exec('ALTER TABLE sections ADD COLUMN aspect TEXT NOT NULL DEFAULT ""');
     }
+    // page background: bg_item = one of the artworks, bg_file = an uploaded picture (uploads/backgrounds/...); neither = a subsection uses its main section's, else a random wide piece
+    foreach (['bg_item' => 'INTEGER NOT NULL DEFAULT 0', 'bg_file' => 'TEXT NOT NULL DEFAULT ""'] as $col => $def) {
+        if (!in_array($col, $have, true)) { $pdo->exec("ALTER TABLE sections ADD COLUMN $col $def"); }
+    }
     $pdo->exec('CREATE INDEX IF NOT EXISTS idx_items_section ON items(section_id, sort, id)');
 
     // First run: starter sections so uploading works immediately

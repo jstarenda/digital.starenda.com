@@ -195,6 +195,21 @@ function banner_item(array $items): ?array
     return null;
 }
 
+// The background chosen in Admin > Sections, as an image URL: the section's own, else (for a subsection) its main section's; null = none chosen
+function section_background(array $sec, int $depth = 0): ?string
+{
+    if (($f = (string)($sec['bg_file'] ?? '')) !== '' && is_file(UPLOAD_DIR . '/' . $f)) {
+        return url('uploads/' . $f);
+    }
+    if (!empty($sec['bg_item']) && ($it = get_item((int)$sec['bg_item']))) {
+        return img_large($it);
+    }
+    if ($depth === 0 && (int)$sec['parent_id'] > 0 && ($p = section_by_id((int)$sec['parent_id']))) {
+        return section_background($p, 1);
+    }
+    return null;
+}
+
 // Home slideshow: only the pieces marked "featured" (Admin > Artwork)
 function home_items(): array
 {

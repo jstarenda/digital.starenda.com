@@ -12,7 +12,7 @@ if (!$sec) {
 }
 
 $items = items_in_section((int)$sec['id']);
-page_head($sec['title'] . ' — ' . setting('site_name'), 'page', $sec['slug'], $sec['description'], banner_item($items));
+page_head($sec['title'] . ' — ' . setting('site_name'), 'page', $sec['slug'], $sec['description'], section_background($sec) ?? banner_item($items));
 ?>
 <main class="wrap">
   <h1><?= e($sec['title']) ?></h1>
