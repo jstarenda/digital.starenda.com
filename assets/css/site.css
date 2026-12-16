@@ -35,9 +35,10 @@ body.home .chip { pointer-events: auto; }
   -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
 }
 .chip .name { font-size: 18px; font-weight: 300; color: #eee; letter-spacing: .01em; }
-.chip .tagline { text-transform: lowercase; letter-spacing: .04em; }
-.chip.brand { cursor: pointer; }
-.chip.brand:hover .name, .chip.brand:hover .tagline { color: #fff; }
+.chip.brand { column-gap: 0; }
+.chip.brand, .chip.brand:hover { cursor: pointer; color: #aaa; }
+.chip .tagline { font-size: 18px; font-weight: 300; color: #8f8f8f; letter-spacing: .01em; }
+.chip .tagline::before { content: "|"; margin: 0 .45em; color: #5c5c5c; }
 .nav a { color: #aaa; font-weight: 300; text-transform: uppercase; letter-spacing: .08em; padding: 2px 0; border-bottom: 1px solid transparent; }
 .nav a:hover { color: #fff; }
 .nav a.on { color: #fff; border-bottom-color: #777; }
@@ -184,7 +185,7 @@ h1 { font-weight: 300; font-size: 24px; letter-spacing: .02em; margin: 14px 0 6p
 @media (max-width: 640px) {
   .chips .navs { align-items: flex-start; margin-left: 0; width: 100%; }
   .chip { padding: 8px 10px; gap: 4px 14px; }
-  .chip .name { font-size: 16px; }
+  .chip .name, .chip .tagline { font-size: 16px; }
   .arrow { display: none; }
   #caption .sec, #caption .sub { display: none; }
   .grid { --h: 150px; --hmax: 260px; gap: 6px; }
