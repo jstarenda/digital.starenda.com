@@ -254,6 +254,7 @@ function process_upload(array $f, int $section_id, array $meta = []): array
     $master = resized_copy($src, $sw, $sh, MASTER_MAX);
     imagedestroy($src);
     $ok = imagejpeg($master, master_path((int)$item['id']), MASTER_QUALITY) && render_web_copy($item, $master, $crop, $angle);
+    if ($ok) { db()->prepare('UPDATE items SET dhash = ? WHERE id = ?')->execute([image_dhash($master), $item['id']]); }
     imagedestroy($master);
     if (!$ok) {
         delete_item_files($item);
@@ -307,4 +308,52 @@ function set_section_background(array $sec, string $bg, ?array $upload = null): 
 function delete_background_file(string $rel): void
 {
     if ($rel !== '' && strpos($rel, 'backgrounds/') === 0 && strpos($rel, '..') === false) { @unlink(UPLOAD_DIR . '/' . $rel); }
+}
+
+/* ---------- duplicate finder: a 64-bit "difference hash" of each uncropped picture ---------- */
+
+// Shrink to 9x8 grey and note, for each pixel, whether it is brighter than its right neighbour: same picture = same hash,
+// even after re-saving or resizing; a slightly different shot differs in a few bits.
+function image_dhash($src): string
+{
+    $t = imagecreatetruecolor(9, 8);
+    imagecopyresampled($t, $src, 0, 0, 0, 0, 9, 8, imagesx($src), imagesy($src));
+    $hex = '';
+    for ($y = 0; $y < 8; $y++) {
+        $byte = 0;
+        for ($x = 0; $x < 8; $x++) {
+            $a = imagecolorat($t, $x, $y); $b = imagecolorat($t, $x + 1, $y);
+            $ga = (($a >> 16) & 255) * 299 + (($a >> 8) & 255) * 587 + ($a & 255) * 114;
+            $gb = (($b >> 16) & 255) * 299 + (($b >> 8) & 255) * 587 + ($b & 255) * 114;
+            $byte = ($byte << 1) | ($ga > $gb ? 1 : 0);
+        }
+        $hex .= sprintf('%02x', $byte);
+    }
+    imagedestroy($t);
+    return $hex;
+}
+
+// Work out and save the fingerprint of a piece (from its uncropped copy, else its web copy). '' if the file can't be read.
+function item_dhash(array $item): string
+{
+    if ($item['dhash'] !== '') { return $item['dhash']; }
+    $m = master_path((int)$item['id']);
+    $file = is_file($m) ? $m : UPLOAD_DIR . '/' . $item['filename'];
+    @ini_set('memory_limit', '512M');
+    $src = is_file($file) ? @imagecreatefromjpeg($file) : false;
+    if (!$src) { return ''; }
+    $h = image_dhash($src);
+    imagedestroy($src);
+    db()->prepare('UPDATE items SET dhash = ? WHERE id = ?')->execute([$h, $item['id']]);
+    return $h;
+}
+
+// number of differing bits between two fingerprints
+function dhash_distance(string $a, string $b): int
+{
+    $n = 0;
+    for ($i = 0; $i < 16; $i += 4) {
+        $n += substr_count(decbin(hexdec(substr($a, $i, 4)) ^ hexdec(substr($b, $i, 4))), '1');
+    }
+    return $n;
 }

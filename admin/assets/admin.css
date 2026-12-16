@@ -203,3 +203,13 @@ label.upl input { display: none; }
 .acts details.bgmenu summary::-webkit-details-marker { display: none; }
 .acts details.bgmenu form { position: absolute; z-index: 5; bottom: 100%; left: 0; background: #000; border: 1px solid #444; padding: 6px; display: flex; flex-direction: column; min-width: 210px; }
 .acts details.bgmenu form button { text-align: left; }
+
+/* Duplicates page: one row of cards per group of look-alikes; the kept one is outlined */
+.dupgroup { margin: 0 0 22px; padding: 0 0 22px; border-bottom: 1px solid var(--line); }
+label.card.dup { margin: 0; text-transform: none; letter-spacing: 0; font-size: 14px; cursor: pointer; }
+label.card.dup.keep { border-color: var(--ok); cursor: default; }
+label.card.dup.keep .t { color: var(--ok); }
+label.card.dup:has(input:checked) { border-color: var(--err); }
+label.card.dup:has(input:checked) img { opacity: .45; }
+.dup .t input { width: auto; margin: 0 6px 0 0; vertical-align: -2px; }
+.dupbar { position: sticky; bottom: 0; background: var(--bg); padding: 14px 0; margin: 0; }

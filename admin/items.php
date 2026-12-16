@@ -86,7 +86,8 @@ admin_head('Artwork', 'items');
     </select>
     <?php endif; ?>
   </form>
-  <a class="btn" href="<?= e(admin_url('upload.php' . ($sid ? '?section=' . $sid : ''))) ?>">Upload</a>
+  <span><a class="btn ghost" href="<?= e(admin_url('duplicates.php' . ($sid ? '?section=' . $sid : ''))) ?>">Find duplicates</a>
+  <a class="btn" href="<?= e(admin_url('upload.php' . ($sid ? '?section=' . $sid : ''))) ?>">Upload</a></span>
 </div>
 
 <?php if (!$rows && $fav): ?>
