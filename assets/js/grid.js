@@ -121,7 +121,7 @@
   lb.className = 'lb';
   lb.setAttribute('role', 'dialog');
   lb.innerHTML =
-    '<div class="lbstage"><img alt=""></div>' +
+    '<div class="lbstage"><img alt=""><img alt=""></div>' +
     '<button class="arrow lbprev" aria-label="Previous" style="left:10px"><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button>' +
     '<button class="arrow lbnext" aria-label="Next" style="right:10px"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button>' +
     '<div class="lbbar"><div class="lbprog"><i></i></div><div class="lbtitle"></div><div class="lbcount"></div>' +
@@ -131,7 +131,7 @@
     '<button class="lbclose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
   document.body.appendChild(lb);
   var stage = lb.querySelector('.lbstage');
-  var img = lb.querySelector('img'), title = lb.querySelector('.lbtitle'), count = lb.querySelector('.lbcount');
+  var pics = lb.querySelectorAll('.lbstage img'), img = pics[0], title = lb.querySelector('.lbtitle'), count = lb.querySelector('.lbcount');
   var list = [], idx = 0;
 
   /* slideshow: play/pause + speed (seconds per picture). Default speed comes from
@@ -197,34 +197,34 @@
   fsBtn.addEventListener('click', function () { if (fsEl()) exitFs(); else enterFs(); });
 
   function visible() { return tiles.filter(function (t) { return !t.classList.contains('hide'); }); }
-  /* fade out the old picture, then fade the next one in once it has loaded.
-     Slideshow steps fade slowly; arrows, keys and swipes fade quickly. */
+  /* crossfade: the next picture loads behind, then fades in on top while the old one
+     fades out, so the two overlap and the screen never goes dark.
+     Slideshow steps take about a second; arrows, keys and swipes are quick. */
   var rtok = 0;
   function render(slow) {
-    var my = ++rtok, t = list[idx], ms = slow ? 700 : 200;
+    var my = ++rtok, t = list[idx], ms = slow ? 1100 : 250;
     clearTimeout(timer); token++;                // stop the countdown while changing
-    var swap = function () {
+    var old = img, nw = img === pics[0] ? pics[1] : pics[0];
+    nw.style.transition = 'none'; nw.style.opacity = '0'; nw.style.zIndex = '2'; old.style.zIndex = '1';
+    nw.style.setProperty('--ar', t.dataset.ar || 1.5);
+    nw.style.setProperty('--w', t.dataset.w || 100000);
+    nw.src = t.href;
+    title.textContent = t.dataset.title || '';
+    if (t.dataset.caption) { var s = document.createElement('small'); s.textContent = t.dataset.caption; title.appendChild(s); }
+    count.textContent = (idx + 1) + ' / ' + list.length;
+    var show = function () {
       if (my !== rtok) return;
-      img.style.transition = 'none'; img.style.opacity = '0';
-      img.style.setProperty('--ar', t.dataset.ar || 1.5);
-      img.style.setProperty('--w', t.dataset.w || 100000);
-      img.src = t.href;
-      title.textContent = t.dataset.title || '';
-      if (t.dataset.caption) { var s = document.createElement('small'); s.textContent = t.dataset.caption; title.appendChild(s); }
-      count.textContent = (idx + 1) + ' / ' + list.length;
-      var show = function () {
-        if (my !== rtok) return;
-        void img.offsetWidth;
-        img.style.transition = 'opacity ' + ms + 'ms ease'; img.style.opacity = '1';
-      };
-      if (img.complete && img.naturalWidth) show(); else { img.addEventListener('load', show, { once: true }); img.addEventListener('error', show, { once: true }); }
+      img = nw;
+      void nw.offsetWidth;
+      var tr = 'opacity ' + ms + 'ms ease-in-out';
+      nw.style.transition = tr; nw.style.opacity = '1';
+      // the old picture stays solid under the new one for the first half (a true 50/50 blend
+      // midway, no dark dip), then fades away so a smaller new picture isn't framed by the old one
+      if (old.getAttribute('src')) { old.style.transition = 'opacity ' + (ms / 2) + 'ms ease-in ' + (ms / 2) + 'ms'; old.style.opacity = '0'; }
       var n = new Image(); n.src = list[(idx + 1) % list.length].href;    // preload next
       schedule();
     };
-    if (img.getAttribute('src') && img.style.opacity !== '0') {
-      img.style.transition = 'opacity ' + ms + 'ms ease'; img.style.opacity = '0';
-      setTimeout(swap, ms);
-    } else swap();
+    if (nw.complete && nw.naturalWidth) show(); else { nw.addEventListener('load', show, { once: true }); nw.addEventListener('error', show, { once: true }); }
   }
   function open(t, play) {
     list = visible(); if (!list.length) return;
@@ -232,7 +232,7 @@
     lb.classList.add('open'); document.body.style.overflow = 'hidden';
     render();
   }
-  function close() { playing = false; schedule(); exitFs(); lb.classList.remove('open'); document.body.style.overflow = ''; img.removeAttribute('src'); img.style.opacity = '0'; rtok++; }
+  function close() { playing = false; schedule(); exitFs(); lb.classList.remove('open'); document.body.style.overflow = ''; rtok++; for (var k = 0; k < 2; k++) { pics[k].removeAttribute('src'); pics[k].style.transition = 'none'; pics[k].style.opacity = '0'; } }
   function move(d, slow) { idx = (idx + d + list.length) % list.length; render(slow); }
 
   tiles.forEach(function (t) { t.addEventListener('click', function (e) { e.preventDefault(); open(t); }); });
@@ -242,7 +242,7 @@
   if (startBtn) startBtn.addEventListener('click', function () { var v = visible(); if (v.length) { open(v[0], true); enterFs(); } });
   lb.querySelector('.lbprev').addEventListener('click', function () { move(-1); });
   lb.querySelector('.lbnext').addEventListener('click', function () { move(1); });
-  img.addEventListener('click', function () { move(1); });
+  for (var k = 0; k < 2; k++) pics[k].addEventListener('click', function () { move(1); });
   lb.addEventListener('click', function (e) { if (e.target === lb || e.target === stage) close(); });
   document.addEventListener('keydown', function (e) {
     if (!lb.classList.contains('open')) return;
