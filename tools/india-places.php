@@ -1,10 +1,10 @@
 <?php
 // One-off: add the place to each India photo's title, after its number
 // ("india 001" -> "india 001 – India Gate, New Delhi"). Run on the server:
-//   php tools/india-places.php
+//   Admin > Update site (or: php tools/india-places.php)
 // Safe to run again: it replaces an earlier place instead of adding a second one.
-if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
-require dirname(__DIR__) . '/inc/bootstrap.php';
+if (PHP_SAPI !== 'cli' && !defined('ADMIN_RUN')) { http_response_code(404); exit; }   // also run by Admin > Update site
+require_once dirname(__DIR__) . '/inc/bootstrap.php';
 
 $places = [
     1 => 'In flight',

@@ -85,6 +85,7 @@ function admin_head(string $title, string $active = ''): void
         'items'     => ['items.php', 'Artwork'],
         'sections'  => ['sections.php', 'Sections'],
         'settings'  => ['settings.php', 'Settings'],
+        'update'    => ['update.php', 'Update'],
     ];
     ?><!doctype html>
 <html lang="en">
