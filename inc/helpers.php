@@ -188,7 +188,11 @@ function items_of(int $id): array
 function shown_title(array $item): string
 {
     $t = trim((string)($item['title'] ?? ''));
-    if (preg_match('/^(img|dsc|dscn|dscf|pxl|mvimg|p|_mg|photo|image|screenshot)?[\s_-]*[\d_\s-]{3,}(\.\w+)?$/i', $t)) { return ''; }
+    $camera = '/^(img|dsc|dscn|dscf|pxl|mvimg|p|_mg|photo|image|screenshot)?[\s_-]*[\d_\s-]{3,}(\.\w+)?$/i';
+    // "IMG_8587 – Reykjavík": hide the camera name, keep the place
+    $parts = preg_split('/\s+–\s+/u', $t, 2);
+    if (count($parts) === 2 && preg_match($camera, trim($parts[0]))) { return trim($parts[1]); }
+    if (preg_match($camera, $t)) { return ''; }
     return $t;
 }
 
