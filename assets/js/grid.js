@@ -167,7 +167,7 @@
       if (my !== token) return;
       void prog.offsetWidth;
       prog.style.transition = 'width ' + speed + 's linear'; prog.style.width = '100%';
-      timer = setTimeout(function () { if (my === token) move(1); }, speed * 1000);
+      timer = setTimeout(function () { if (my === token) move(1, true); }, speed * 1000);
     };
     if (img.complete && img.naturalWidth) go(); else img.addEventListener('load', go, { once: true });
   }
@@ -197,16 +197,34 @@
   fsBtn.addEventListener('click', function () { if (fsEl()) exitFs(); else enterFs(); });
 
   function visible() { return tiles.filter(function (t) { return !t.classList.contains('hide'); }); }
-  function render() {
-    var t = list[idx];
-    img.style.setProperty('--ar', t.dataset.ar || 1.5);
-    img.style.setProperty('--w', t.dataset.w || 100000);
-    img.src = t.href;
-    title.textContent = t.dataset.title || '';
-    if (t.dataset.caption) { var s = document.createElement('small'); s.textContent = t.dataset.caption; title.appendChild(s); }
-    count.textContent = (idx + 1) + ' / ' + list.length;
-    var n = new Image(); n.src = list[(idx + 1) % list.length].href;      // preload next
-    schedule();
+  /* fade out the old picture, then fade the next one in once it has loaded.
+     Slideshow steps fade slowly; arrows, keys and swipes fade quickly. */
+  var rtok = 0;
+  function render(slow) {
+    var my = ++rtok, t = list[idx], ms = slow ? 700 : 200;
+    clearTimeout(timer); token++;                // stop the countdown while changing
+    var swap = function () {
+      if (my !== rtok) return;
+      img.style.transition = 'none'; img.style.opacity = '0';
+      img.style.setProperty('--ar', t.dataset.ar || 1.5);
+      img.style.setProperty('--w', t.dataset.w || 100000);
+      img.src = t.href;
+      title.textContent = t.dataset.title || '';
+      if (t.dataset.caption) { var s = document.createElement('small'); s.textContent = t.dataset.caption; title.appendChild(s); }
+      count.textContent = (idx + 1) + ' / ' + list.length;
+      var show = function () {
+        if (my !== rtok) return;
+        void img.offsetWidth;
+        img.style.transition = 'opacity ' + ms + 'ms ease'; img.style.opacity = '1';
+      };
+      if (img.complete && img.naturalWidth) show(); else { img.addEventListener('load', show, { once: true }); img.addEventListener('error', show, { once: true }); }
+      var n = new Image(); n.src = list[(idx + 1) % list.length].href;    // preload next
+      schedule();
+    };
+    if (img.getAttribute('src') && img.style.opacity !== '0') {
+      img.style.transition = 'opacity ' + ms + 'ms ease'; img.style.opacity = '0';
+      setTimeout(swap, ms);
+    } else swap();
   }
   function open(t, play) {
     list = visible(); if (!list.length) return;
@@ -214,8 +232,8 @@
     lb.classList.add('open'); document.body.style.overflow = 'hidden';
     render();
   }
-  function close() { playing = false; schedule(); exitFs(); lb.classList.remove('open'); document.body.style.overflow = ''; img.removeAttribute('src'); }
-  function move(d) { idx = (idx + d + list.length) % list.length; render(); }
+  function close() { playing = false; schedule(); exitFs(); lb.classList.remove('open'); document.body.style.overflow = ''; img.removeAttribute('src'); img.style.opacity = '0'; rtok++; }
+  function move(d, slow) { idx = (idx + d + list.length) % list.length; render(slow); }
 
   tiles.forEach(function (t) { t.addEventListener('click', function (e) { e.preventDefault(); open(t); }); });
   lb.querySelector('.lbclose').addEventListener('click', close);
