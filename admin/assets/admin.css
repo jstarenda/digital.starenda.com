@@ -203,3 +203,8 @@ label.upl input { display: none; }
 .acts details.bgmenu summary::-webkit-details-marker { display: none; }
 .acts details.bgmenu form { position: absolute; z-index: 5; bottom: 100%; left: 0; background: #000; border: 1px solid #444; padding: 6px; display: flex; flex-direction: column; min-width: 210px; }
 .acts details.bgmenu form button { text-align: left; }
+
+/* Update site: output of git pull and the one-off scripts */
+.runlog { border-left: 3px solid var(--ok); padding: 14px 18px; }
+.runlog.err { border-left-color: var(--err); }
+.runlog pre { margin: 8px 0 0; white-space: pre-wrap; word-break: break-word; font-size: 12px; color: #bbb; }

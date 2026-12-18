@@ -2,12 +2,12 @@
 // One-off: add the place to each photo's title, after its current name
 // ("Death Valley" -> "Death Valley – Zabriskie Point"). Camera names such as IMG_8587
 // stay hidden on the site, so those pictures show only the place. Run on the server:
-//   php tools/place-labels.php
+//   Admin > Update site (or: php tools/place-labels.php)
 // Safe to run again: it replaces an earlier place instead of adding a second one.
 // A place starting with "=" replaces the whole title.
 // Keys are <gallery folder>/<file name without .jpg>. Digital art is left alone.
-if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
-require dirname(__DIR__) . '/inc/bootstrap.php';
+if (PHP_SAPI !== 'cli' && !defined('ADMIN_RUN')) { http_response_code(404); exit; }   // also run by Admin > Update site
+require_once dirname(__DIR__) . '/inc/bootstrap.php';
 
 $places = [
     'badlands/bad-lands-001' => 'Badlands Loop Road, South Dakota',
